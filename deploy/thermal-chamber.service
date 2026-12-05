@@ -1,0 +1,13 @@
+[Unit]
+Description=Thermal chamber app server
+After=network.target
+
+[Service]
+User=thermal_chamber
+WorkingDirectory=/home/thermal_chamber/thermal_chamber
+ExecStart=/usr/bin/python3 /home/thermal_chamber/thermal_chamber/server.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

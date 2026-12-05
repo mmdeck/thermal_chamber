@@ -1,0 +1,4 @@
+# Thermal chamber kiosk (replaces the desktop/panel session)
+/usr/bin/kanshi &
+/usr/bin/lxsession-xdg-autostart
+/home/thermal_chamber/thermal_chamber/kiosk.sh &

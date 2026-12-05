@@ -1,0 +1,338 @@
+{
+ "presets": [
+  {
+   "id": "p1",
+   "name": "Quick check 50 \u00b0C",
+   "points": [
+    [
+     0,
+     25
+    ],
+    [
+     600,
+     50
+    ],
+    [
+     1500,
+     50
+    ],
+    [
+     2100,
+     25
+    ]
+   ],
+   "repeat": {
+    "on": false,
+    "from": 2,
+    "to": 3,
+    "count": 2
+   }
+  },
+  {
+   "id": "p2",
+   "name": "Thermal cycle \u221240/+85",
+   "points": [
+    [
+     0,
+     25
+    ],
+    [
+     1800,
+     -40
+    ],
+    [
+     5400,
+     -40
+    ],
+    [
+     9000,
+     85
+    ],
+    [
+     12600,
+     85
+    ],
+    [
+     16200,
+     -40
+    ],
+    [
+     18000,
+     25
+    ]
+   ],
+   "repeat": {
+    "on": true,
+    "from": 2,
+    "to": 6,
+    "count": 3
+   }
+  },
+  {
+   "id": "p3",
+   "name": "Bake-out 125 \u00b0C",
+   "points": [
+    [
+     0,
+     25
+    ],
+    [
+     2700,
+     125
+    ],
+    [
+     45900,
+     125
+    ],
+    [
+     48600,
+     25
+    ]
+   ],
+   "repeat": {
+    "on": false,
+    "from": 2,
+    "to": 3,
+    "count": 2
+   }
+  },
+  {
+   "id": "p4",
+   "name": "Cold soak \u221265 \u00b0C",
+   "points": [
+    [
+     0,
+     25
+    ],
+    [
+     3600,
+     -65
+    ],
+    [
+     10800,
+     -65
+    ],
+    [
+     14400,
+     25
+    ]
+   ],
+   "repeat": {
+    "on": false,
+    "from": 2,
+    "to": 3,
+    "count": 2
+   }
+  },
+  {
+   "id": "pmx9iwhvk",
+   "name": "Range Cycle",
+   "points": [
+    [
+     0,
+     25
+    ],
+    [
+     5400,
+     -70
+    ],
+    [
+     108000,
+     -70
+    ],
+    [
+     109800,
+     180
+    ],
+    [
+     216000,
+     180
+    ],
+    [
+     217800,
+     25
+    ]
+   ],
+   "repeat": {
+    "on": false,
+    "from": 1,
+    "to": 2,
+    "count": 2
+   }
+  }
+ ],
+ "channels": [
+  {
+   "name": "Channel 4",
+   "enabled": true,
+   "visible": true,
+   "color": "#ffe14a",
+   "cal": {
+    "mode": "1pt",
+    "offset": 0.72,
+    "gain": 1,
+    "pts": [
+     {
+      "ref": 0,
+      "raw": -0.72
+     }
+    ],
+    "date": "04 DEC 2026"
+   }
+  },
+  {
+   "name": "Channel 3",
+   "enabled": true,
+   "visible": true,
+   "color": "#4da3ff",
+   "cal": {
+    "mode": "1pt",
+    "offset": 0.02,
+    "gain": 1,
+    "pts": [
+     {
+      "ref": 0,
+      "raw": -0.02
+     }
+    ],
+    "date": "04 DEC 2026"
+   }
+  },
+  {
+   "name": "Channel 7",
+   "enabled": true,
+   "visible": true,
+   "color": "#8ce04a",
+   "cal": {
+    "mode": "2pt",
+    "offset": 0.6826644600744725,
+    "gain": 1.034340091021928,
+    "pts": [
+     {
+      "ref": 0,
+      "raw": -0.6599999999999999
+     },
+     {
+      "ref": 100,
+      "raw": 96.02000000000001
+     }
+    ],
+    "date": "04 DEC 2026"
+   }
+  },
+  {
+   "name": "Channel 8",
+   "enabled": true,
+   "visible": true,
+   "color": "#e0b080",
+   "cal": {
+    "mode": "2pt",
+    "offset": 1.5092800326330817,
+    "gain": 1.0197838058331634,
+    "pts": [
+     {
+      "ref": 0,
+      "raw": -1.48
+     },
+     {
+      "ref": 100,
+      "raw": 96.58
+     }
+    ],
+    "date": "04 DEC 2026"
+   }
+  },
+  {
+   "name": "Channel 5",
+   "enabled": true,
+   "visible": true,
+   "color": "#b98cff",
+   "cal": {
+    "mode": "2pt",
+    "offset": -2.109359000614376,
+    "gain": 1.0239606799098915,
+    "pts": [
+     {
+      "ref": 0,
+      "raw": 2.0599999999999996
+     },
+     {
+      "ref": 100,
+      "raw": 99.72
+     }
+    ],
+    "date": "04 DEC 2026"
+   }
+  },
+  {
+   "name": "Channel 6",
+   "enabled": true,
+   "visible": true,
+   "color": "#ff6a3d",
+   "cal": {
+    "mode": "2pt",
+    "offset": -2.431356109830224,
+    "gain": 1.0479983232026826,
+    "pts": [
+     {
+      "ref": 0,
+      "raw": 2.3200000000000003
+     },
+     {
+      "ref": 100,
+      "raw": 97.74000000000001
+     }
+    ],
+    "date": "04 DEC 2026"
+   }
+  },
+  {
+   "name": "Channel 2",
+   "enabled": true,
+   "visible": true,
+   "color": "#ff7ac6",
+   "cal": {
+    "mode": "1pt",
+    "offset": 0.38000000000000006,
+    "gain": 1,
+    "pts": [
+     {
+      "ref": 0,
+      "raw": -0.38000000000000006
+     }
+    ],
+    "date": "04 DEC 2026"
+   }
+  },
+  {
+   "name": "Channel 1",
+   "enabled": true,
+   "visible": true,
+   "color": "#4af6c3",
+   "cal": {
+    "mode": "1pt",
+    "offset": 0.04,
+    "gain": 1,
+    "pts": [
+     {
+      "ref": 0,
+      "raw": -0.04
+     }
+    ],
+    "date": "04 DEC 2026"
+   }
+  }
+ ],
+ "settings": {
+  "port": "/dev/ttyUSB0",
+  "baud": 9600,
+  "addr": 1,
+  "poll": 2,
+  "commTimeout": 6,
+  "minSP": -70,
+  "maxSP": 180,
+  "maxRamp": 5,
+  "onStop": "hold",
+  "ambient": 25
+ }
+}

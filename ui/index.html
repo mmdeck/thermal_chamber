@@ -1,0 +1,1141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thermal Chamber</title>
+<style>
+:root{
+  --bg:#000; --panel:#060606; --head:#141414; --raise:#1b1b1b; --line:#2c2c2c; --line2:#4a4a4a;
+  --text:#f2f2f2; --muted:#9a9a9a; --dim:#5a5a5a;
+  --amber:#ffa028; --amber2:#9c5f12;
+  --up:#4af6c3; --down:#ff433d; --yel:#ffd400; --blue:#0068ff;
+  --pv:#ffffff; --sp:#ffa028;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000;overflow:hidden}
+body{font-family:Consolas,"DejaVu Sans Mono","Liberation Mono",Menlo,monospace;color:var(--text);-webkit-user-select:none;user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation;border-radius:0}
+button[disabled]{cursor:default}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;background:var(--bg);transform-origin:0 0;display:flex;flex-direction:column;overflow:hidden}
+.up{color:var(--up)} .down{color:var(--down)} .amb{color:var(--amber)} .mut{color:var(--muted)}
+
+/* top bar */
+.top{height:72px;flex:none;display:flex;align-items:stretch;border-bottom:2px solid var(--amber)}
+.brand{display:flex;flex-direction:column;justify-content:center;padding:0 20px;border-right:1px solid var(--line);min-width:280px}
+.brand b{color:var(--amber);font-size:22px;letter-spacing:2px}
+.brand small{color:var(--muted);font-size:13px;margin-top:3px;letter-spacing:1px}
+.tabs{display:flex}
+.tabs button{display:flex;align-items:center;gap:12px;padding:0 26px;font-size:19px;font-weight:700;letter-spacing:1.5px;border-right:1px solid var(--line)}
+.tabs .fk{display:inline-grid;place-items:center;width:30px;height:30px;background:var(--amber);color:#000;font-size:16px}
+.tabs button.on{background:var(--amber);color:#000}
+.tabs button.on .fk{background:#000;color:var(--amber)}
+.status{margin-left:auto;display:flex;align-items:stretch}
+.st{display:flex;flex-direction:column;justify-content:center;padding:0 16px;border-left:1px solid var(--line);min-width:104px}
+.st .l{font-size:12px;color:var(--amber);letter-spacing:1.5px}
+.st .v{font-size:18px;font-weight:700;margin-top:4px;white-space:nowrap}
+.v.ok{color:var(--up)} .v.bad{color:var(--down)} .v.warn{color:var(--yel)} .v.dim{color:var(--dim)} .v.blue{color:#5c9dff}
+.st.clock .v{font-size:24px;margin-top:2px}
+
+/* alarm banner */
+.banner{display:none;height:52px;flex:none;align-items:center;gap:16px;padding:0 10px 0 20px;background:var(--down);color:#000;font-size:19px;font-weight:700;letter-spacing:.5px}
+.banner.on{display:flex}
+.banner.warn{background:var(--yel)}
+.banner button{margin-left:auto;height:38px;padding:0 22px;background:#000;color:#fff;font-weight:700;letter-spacing:1px}
+.banner.blink #banTxt{animation:blink 1s steps(1) infinite}
+
+main{flex:1;position:relative;min-height:0}
+.view{position:absolute;inset:0;padding:12px;display:none}
+.view.on{display:grid}
+.panel{background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;min-width:0;min-height:0}
+.ph{height:40px;flex:none;display:flex;align-items:center;gap:14px;padding:0 14px;background:var(--head);border-bottom:1px solid var(--line);color:var(--amber);font-size:15px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase}
+.ph .r{margin-left:auto;color:var(--muted);font-weight:400;letter-spacing:.5px;text-transform:none}
+.lbl{font-size:13px;color:var(--amber);letter-spacing:1.3px;text-transform:uppercase}
+
+/* keys */
+.key{height:60px;padding:0 22px;background:var(--raise);border:1px solid var(--line2);font-size:18px;font-weight:700;letter-spacing:1px;text-transform:uppercase;display:inline-flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap}
+.key svg{width:20px;height:20px;flex:none}
+.key.amber{background:var(--amber);border-color:var(--amber);color:#000}
+.key.go{background:var(--up);border-color:var(--up);color:#000}
+.key.yel{background:var(--yel);border-color:var(--yel);color:#000}
+.key.red{background:var(--down);border-color:var(--down);color:#000}
+.key[disabled]{background:var(--raise);border-color:var(--line);color:var(--dim)}
+.key:active,.cell:active,.vbtn:active,.tile:active,.item:active,.kpad button:active,.kb button:active{filter:brightness(1.35)}
+.seg{display:inline-flex;border:1px solid var(--line2)}
+.seg button{height:48px;min-width:76px;padding:0 14px;font-size:17px;font-weight:700;color:var(--muted);border-right:1px solid var(--line2);letter-spacing:.5px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--amber);color:#000}
+.seg button[disabled]{opacity:.3}
+.chip{height:48px;padding:0 14px;border:1px solid var(--line2);display:inline-flex;align-items:center;gap:10px;font-size:17px;font-weight:700;color:var(--muted);letter-spacing:.5px}
+.chip.on{color:var(--text)}
+.chip i{width:24px;border-top:3px solid var(--pv)}
+.chip i.dash{border-top:3px dashed var(--sp)}
+.chip:not(.on) i{opacity:.25}
+.toggle{width:92px;height:48px;border:1px solid var(--line2);background:#000;font-size:16px;font-weight:700;color:var(--muted);letter-spacing:1px}
+.toggle.on{background:var(--up);border-color:var(--up);color:#000}
+.toggle[disabled]{opacity:.3}
+.vbtn{height:52px;min-width:90px;padding:0 14px;background:#000;border:1px solid var(--line2);font-size:19px;font-weight:700;text-align:right}
+.vbtn[disabled]{opacity:.3}
+
+/* run */
+#view-run{grid-template-columns:1fr 500px;grid-template-rows:1fr 150px;gap:12px}
+.toolbar{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);flex:none}
+.spacer{flex:1}
+.chartWrap{flex:1;position:relative;min-height:0}
+canvas.fill{position:absolute;inset:0;width:100%;height:100%}
+.side{display:flex;flex-direction:column;gap:12px;min-height:0}
+.body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.pvRow{display:flex;align-items:baseline;gap:10px}
+.pv{font-size:88px;font-weight:700;line-height:1}
+.pv.stale{color:var(--dim)}
+.unit{font-size:28px;color:var(--amber)}
+.kvt>div{display:flex;justify-content:space-between;align-items:center;height:36px;border-top:1px dotted var(--line2);font-size:20px;font-weight:700}
+.kvt>div>span:first-child{color:var(--amber);font-size:14px;letter-spacing:1.3px;font-weight:700}
+.prof{flex:1}
+.prof .body{flex:1;min-height:0}
+.prof .body>*:not(.mini){flex:none}
+.picker{height:56px;border:1px solid var(--line2);background:#000;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 14px;font-size:19px;font-weight:700;text-align:left}
+.picker span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.picker svg{width:22px;height:22px;color:var(--amber);flex:none}
+.picker[disabled] svg{display:none}
+.mini{position:relative;flex:1;min-height:50px}
+.mini .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);font-size:16px;border:1px dashed var(--line2)}
+.bar{height:10px;background:#111;border:1px solid var(--line)}
+.bar>div{height:100%;width:0;background:var(--up)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stats .v{font-size:22px;font-weight:700;margin-top:4px}
+.ctl{display:flex;gap:10px}
+.ctl .key{flex:1;height:66px;font-size:20px}
+.tiles{grid-column:1/-1;display:grid;grid-template-columns:repeat(8,1fr);gap:12px}
+.tile{background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;text-align:left;min-width:0}
+.tile .th{height:34px;flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--head);border-bottom:1px solid var(--line);font-size:14px;font-weight:700;color:var(--amber);letter-spacing:1px}
+.tile .sq{width:12px;height:12px;background:var(--c);flex:none}
+.tile .nm{color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400;letter-spacing:0}
+.tile .eye{margin-left:auto;width:22px;height:22px;color:var(--muted);flex:none}
+.tile .val{font-size:44px;font-weight:700;padding:12px 12px 0;line-height:1;white-space:nowrap}
+.tile .val small{font-size:18px;color:var(--amber);margin-left:4px}
+.tile .rt{padding:0 12px 10px;font-size:15px;margin-top:auto;font-weight:700}
+.tile.hidden .val,.tile.hidden .rt{color:var(--dim)}
+.tile.hidden .sq{opacity:.3}
+.tile.off .val{color:var(--dim)}
+
+/* profiles */
+#view-profiles{grid-template-columns:420px 660px 1fr;gap:12px}
+.list{flex:1;overflow:auto}
+.item{display:block;width:100%;text-align:left;padding:14px 16px;border-bottom:1px solid var(--line)}
+.item b{display:block;font-size:19px;font-weight:700}
+.item b .n{display:inline;margin-top:0;font-size:inherit;color:var(--amber);margin-right:8px}
+.item span{display:block;font-size:14px;color:var(--muted);margin-top:6px}
+.item.on{background:var(--blue)}
+.item.on b .n,.item.on span{color:#d6e5ff}
+.foot{display:flex;gap:10px;padding:12px;border-top:1px solid var(--line);flex:none}
+.foot .key{flex:1;padding:0 10px;height:56px;font-size:16px}
+.nameBtn{display:flex;align-items:center;gap:12px;font-size:21px;font-weight:700;text-align:left;min-width:0;flex:1;height:52px;color:var(--text);letter-spacing:0;text-transform:none}
+.nameBtn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nameBtn svg,.cell svg{width:18px;height:18px;color:var(--dim);flex:none}
+.dirty{color:var(--yel);font-size:14px;letter-spacing:1.5px}
+.tblWrap{flex:1;overflow:auto;padding:0 12px}
+table{width:100%;border-collapse:collapse}
+th{position:sticky;top:0;background:var(--panel);text-align:left;font-size:13px;letter-spacing:1.3px;text-transform:uppercase;color:var(--amber);padding:12px 6px;font-weight:700;border-bottom:1px solid var(--line);z-index:1}
+td{padding:4px;border-bottom:1px solid #191919}
+.cell{width:100%;height:52px;background:#000;border:1px solid var(--line2);font-size:20px;font-weight:700;text-align:left;padding:0 12px;display:flex;align-items:center;gap:8px}
+.cell svg{margin-left:auto}
+.cell[disabled]{border-color:transparent;color:var(--muted)}
+.cell.bad{border-color:var(--down);color:var(--down)}
+.idx{width:60px;color:var(--amber);text-align:center;font-size:17px;font-weight:700}
+tr.loop .idx{box-shadow:inset 4px 0 var(--amber);background:rgba(255,160,40,.07)}
+.ramp{color:var(--muted);font-size:16px;white-space:nowrap;padding-left:10px}
+.ramp.hot{color:var(--yel)}
+.x{width:52px;height:52px;display:grid;place-items:center;color:var(--muted);border:1px solid var(--line)}
+.x svg{width:22px;height:22px}
+.x[disabled]{opacity:.2}
+.rep{display:flex;align-items:center;gap:10px;padding:12px;border-top:1px solid var(--line);flex:none;font-size:16px;font-weight:700}
+.rep .m{color:var(--muted)}
+.rep .vbtn{min-width:76px;text-align:center}
+.prevChart{flex:1;position:relative;min-height:0;margin:10px 12px 0}
+.pstats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:14px 16px 6px;flex:none}
+.pstats .v{font-size:24px;font-weight:700;margin-top:4px}
+.msgs{min-height:84px;display:flex;flex-direction:column;gap:6px;padding:6px 16px 12px;flex:none}
+.msg{font-size:15px;display:flex;gap:10px;align-items:baseline}
+.msg::before{content:"■";flex:none}
+.msg.err{color:var(--down)} .msg.wrn{color:var(--yel)} .msg.okm{color:var(--up)}
+
+/* calibrate */
+#view-cal{grid-template-columns:1fr 680px;gap:12px}
+.sq2{width:14px;height:40px;background:var(--c)}
+#calBody tr{cursor:pointer}
+#calBody tr.sel td{background:rgba(0,104,255,.35)}
+#calBody td{font-size:20px;font-weight:700;height:64px}
+.chn{color:var(--amber);width:80px}
+.calTag{font-size:15px;padding:4px 8px;border:1px solid var(--line2);color:var(--muted)}
+.calTag.on{border-color:var(--up);color:var(--up)}
+.big2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.big2 .v{font-size:40px;font-weight:700;margin-top:6px}
+.big2 .v small{font-size:18px;color:var(--amber);margin-left:4px}
+.ptTbl td{height:66px;font-size:20px;font-weight:700}
+.note{font-size:15px;color:var(--muted);line-height:1.5}
+.result{border:1px solid var(--line2);padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:6px 20px;font-size:18px;font-weight:700}
+.result span{color:var(--amber);font-size:13px;letter-spacing:1.3px}
+
+/* system */
+#view-system{grid-template-columns:1fr 1fr;grid-auto-rows:min-content;gap:12px;align-content:start}
+.rows{padding:0 16px 6px}
+.srow{display:flex;align-items:center;gap:16px;min-height:72px;border-top:1px dotted var(--line2)}
+.srow:first-child{border-top:0}
+.srow .k{flex:1;font-size:19px;font-weight:700}
+.srow .k small{display:block;font-size:14px;color:var(--muted);margin-top:4px;font-weight:400}
+.srow .vbtn{min-width:200px}
+
+/* modals */
+#overlay{position:absolute;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:10}
+#overlay.on{display:flex}
+.modal{background:#080808;border:2px solid var(--amber);box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.mh{background:var(--amber);color:#000;font-weight:700;padding:12px 18px;font-size:20px;letter-spacing:1.5px;text-transform:uppercase}
+.mb{padding:20px}
+.mb .hint{color:var(--muted);font-size:16px}
+.kdisp{margin:14px 0;height:92px;background:#000;border:1px solid var(--line2);display:flex;align-items:center;justify-content:flex-end;padding:0 22px;font-size:54px;font-weight:700}
+.kdisp small{font-size:24px;color:var(--amber);margin-left:10px}
+.kerr{color:var(--down);font-size:16px;min-height:22px;margin:-4px 0 10px}
+.kpad{display:grid;grid-template-columns:repeat(4,104px);gap:10px}
+.kpad button,.kb button{background:var(--raise);border:1px solid var(--line2);font-weight:700}
+.kpad button{height:86px;font-size:32px}
+.kpad button[disabled]{opacity:.25}
+.kpad .w2{grid-column:span 2} .kpad .w3{grid-column:span 3}
+.kpad .ok,.kb .ok{background:var(--amber);color:#000;border-color:var(--amber);font-size:22px}
+.kpad .fn{font-size:22px;color:var(--muted)}
+.tdisp{justify-content:flex-start;font-size:38px}
+.caret{display:inline-block;width:3px;height:44px;background:var(--amber);margin-left:3px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.kb{display:flex;flex-direction:column;gap:10px}
+.kb .r{display:flex;gap:10px;justify-content:center}
+.kb button{width:84px;height:78px;font-size:26px}
+.kb .wide{width:190px;font-size:20px}
+.kb .space{width:460px;font-size:20px;color:var(--muted)}
+.kb .on{background:var(--amber);color:#000}
+.choices{display:flex;flex-direction:column;max-height:620px;overflow:auto;width:700px;border:1px solid var(--line)}
+.mfoot{display:flex;gap:10px;margin-top:20px}
+.mfoot .key{flex:1}
+.toast{position:absolute;left:50%;bottom:30px;transform:translateX(-50%) translateY(20px);background:#000;border:1px solid var(--amber);color:var(--amber);padding:14px 24px;font-size:18px;font-weight:700;opacity:0;transition:.2s;pointer-events:none;z-index:20}
+.toast.on{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <header class="top">
+    <div class="brand"><b>TJR CHAMBER</b><small>TENNEY · WATLOW F4</small></div>
+    <nav class="tabs">
+      <button data-view="run" class="on"><span class="fk">1</span>RUN</button>
+      <button data-view="profiles"><span class="fk">2</span>PROFILES</button>
+      <button data-view="cal"><span class="fk">3</span>CALIBRATE</button>
+      <button data-view="system"><span class="fk">4</span>SYSTEM</button>
+    </nav>
+    <div class="status">
+      <div class="st"><span class="l">MODE</span><span class="v" id="stMode">IDLE</span></div>
+      <div class="st"><span class="l">WATLOW F4</span><span class="v ok" id="stF4">OK</span></div>
+      <div class="st"><span class="l">TC HAT</span><span class="v ok" id="stHat">OK</span></div>
+      <div class="st"><span class="l">SIFT</span><span class="v dim">— —</span></div>
+      <div class="st"><span class="l">SOURCE</span><span class="v warn" id="stSrc">SIM</span></div>
+      <div class="st clock"><span class="l" id="date">--</span><span class="v" id="clock">--:--:--</span></div>
+    </div>
+  </header>
+  <div class="banner" id="banner"><span id="banTxt"></span><button id="banAck">ACK</button></div>
+
+  <main>
+    <!-- RUN -->
+    <section class="view on" id="view-run">
+      <div class="panel">
+        <div class="toolbar">
+          <div class="seg" id="winSeg">
+            <button data-w="600">10M</button>
+            <button data-w="3600" class="on">1H</button>
+            <button data-w="28800">8H</button>
+            <button data-w="all">ALL</button>
+            <button data-w="run">PROFILE</button>
+          </div>
+          <div class="spacer"></div>
+          <button class="chip on" id="tgPV"><i></i>CHAMBER</button>
+          <button class="chip on" id="tgSP"><i class="dash"></i>SETPOINT</button>
+          <button class="key" style="height:48px;font-size:16px" id="showAll">SHOW ALL</button>
+          <button class="key" style="height:48px;font-size:16px" id="hideAll">HIDE ALL</button>
+        </div>
+        <div class="chartWrap"><canvas class="fill" id="mainChart"></canvas></div>
+      </div>
+      <div class="side">
+        <div class="panel">
+          <div class="ph">Chamber<span class="r">Watlow F4 · addr <span id="phAddr">1</span></span></div>
+          <div class="body">
+            <div class="pvRow"><span class="pv" id="pv">--</span><span class="unit">°C</span></div>
+            <div class="kvt">
+              <div><span>SETPOINT</span><b id="sp">--</b></div>
+              <div><span>RATE</span><b id="rate">--</b></div>
+              <div><span>OUTPUT</span><b id="pwr">--</b></div>
+              <div><span>F4 ALARMS</span><b id="f4al" class="up">NONE</b></div>
+            </div>
+            <button class="key amber" style="height:64px;font-size:20px" id="btnSetSP">SET TEMPERATURE</button>
+          </div>
+        </div>
+        <div class="panel prof">
+          <div class="ph">Profile<span class="r" id="runState"></span></div>
+          <div class="body">
+            <button class="picker" id="btnPick"><span id="runName">No profile selected</span></button>
+            <div class="mini"><canvas class="fill" id="miniChart"></canvas><div class="empty" id="miniEmpty">SELECT A PROFILE</div></div>
+            <div class="bar"><div id="progBar"></div></div>
+            <div class="stats">
+              <div><div class="lbl">Elapsed</div><div class="v" id="stE">--</div></div>
+              <div><div class="lbl">Remaining</div><div class="v" id="stR">--</div></div>
+              <div><div class="lbl" id="stXl">Total</div><div class="v" id="stX">--</div></div>
+            </div>
+            <div class="ctl" id="ctl"></div>
+          </div>
+        </div>
+      </div>
+      <div class="tiles" id="tiles"></div>
+    </section>
+
+    <!-- PROFILES -->
+    <section class="view" id="view-profiles">
+      <div class="panel">
+        <div class="ph">Presets<span class="r" id="presetCount"></span></div>
+        <div class="list" id="presetList"></div>
+        <div class="foot">
+          <button class="key" id="pNew">NEW</button>
+          <button class="key" id="pDup">DUPLICATE</button>
+          <button class="key" id="pDel">DELETE</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="ph" style="height:64px"><button class="nameBtn" id="pName"></button><span class="dirty" id="pDirty"></span></div>
+        <div class="tblWrap" id="ptsWrap"></div>
+        <div class="rep" id="repBox"></div>
+        <div class="foot"><button class="key" id="pAdd"></button></div>
+      </div>
+      <div class="panel">
+        <div class="ph">Preview<span class="r" id="prevNote"></span></div>
+        <div class="prevChart"><canvas class="fill" id="prevChart"></canvas></div>
+        <div class="pstats" id="pStats"></div>
+        <div class="msgs" id="pMsgs"></div>
+        <div class="foot">
+          <button class="key" id="pRevert">REVERT</button>
+          <button class="key" id="pSaveNew">SAVE AS NEW</button>
+          <button class="key amber" id="pSave">SAVE</button>
+          <button class="key go" id="pLoad"></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CALIBRATE -->
+    <section class="view" id="view-cal">
+      <div class="panel">
+        <div class="ph">Thermocouple channels<span class="r">Type T · CH = enclosure plug label · hat channel in grey</span></div>
+        <div class="tblWrap"><table><thead><tr><th></th><th>CH</th><th>Name</th><th>Raw °C</th><th>Corrected °C</th><th>Calibration</th><th>Enabled</th><th>Plot</th></tr></thead><tbody id="calBody"></tbody></table></div>
+      </div>
+      <div class="panel" id="calPanel"></div>
+    </section>
+
+    <!-- SYSTEM -->
+    <section class="view" id="view-system"></section>
+  </main>
+
+  <div id="overlay"></div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
+const COLORS=['#4af6c3','#ff7ac6','#4da3ff','#ffe14a','#b98cff','#ff6a3d','#8ce04a','#e0b080'];
+/* Enclosure plug label for each hat channel (index 0 = hat CH1). Matches the plug labels on the
+   chamber enclosure, not the hat's own numbering. */
+const PLUG=[4,3,7,8,5,6,2,1];
+const ORDER=PLUG.map((p,i)=>[p,i]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+const lbl=i=>'CH'+PLUG[i];
+const plugColor=i=>COLORS[PLUG[i]-1];
+const sv=(p,f='none',w=2)=>`<svg viewBox="0 0 24 24" fill="${f}" stroke="currentColor" stroke-width="${w}" stroke-linecap="square" stroke-linejoin="miter">${p}</svg>`;
+const ICON={
+  eye:sv('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  eyeOff:sv('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><path d="M3 3l18 18"/>'),
+  play:'<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>',
+  pause:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15"/><rect x="14" y="4.5" width="4" height="15"/></svg>',
+  stop:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="5.5" width="13" height="13"/></svg>',
+  plus:sv('<path d="M12 5v14M5 12h14"/>','none',2.6),
+  x:sv('<path d="M6 6l12 12M18 6L6 18"/>','none',2.4),
+  pencil:sv('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),
+  chev:sv('<path d="M6 9l6 6 6-6"/>','none',2.6),
+};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const store={
+  get(k,d){try{const v=localStorage.getItem('tchamber2.'+k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem('tchamber2.'+k,JSON.stringify(v))}catch(e){}}
+};
+
+/* ---------- formatting ---------- */
+const M=60,H=3600;
+const minus=s=>String(s).replace('-','−');
+const fmtT=(v,d=1)=>v==null||!isFinite(v)?'--':minus(v.toFixed(d));
+const pad=n=>String(n).padStart(2,'0');
+const fmtHM=sec=>{const s=Math.max(0,Math.round(sec));return Math.floor(s/H)+':'+pad(Math.floor(s%H/M))};
+const fmtHMS=sec=>{const s=Math.max(0,Math.round(sec));return Math.floor(s/H)+':'+pad(Math.floor(s%H/M))+':'+pad(s%M)};
+const fmtRate=r=>!isFinite(r)?'--':(r>0.05?'▲ +':r<-0.05?'▼ −':'■ ')+Math.abs(r).toFixed(1);
+const rateCls=r=>r>0.05?'up':r<-0.05?'down':'mut';
+function parseTime(s){
+  if(!s)return NaN;
+  if(s.includes(':')){const[h,m]=s.split(':');const hh=h===''?0:+h,mm=m===''?0:+m;
+    if(!Number.isInteger(hh)||!Number.isInteger(mm)||mm>=60)return NaN;return hh*H+mm*M}
+  const v=parseFloat(s);return isNaN(v)?NaN:Math.round(v)*M;
+}
+const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+
+/* ---------- state ---------- */
+const DEFAULT_PRESETS=[
+  {id:'p1',name:'Quick check 50 °C',points:[[0,25],[10*M,50],[25*M,50],[35*M,25]],repeat:{on:false,from:2,to:3,count:2}},
+  {id:'p2',name:'Thermal cycle −40/+85',points:[[0,25],[30*M,-40],[90*M,-40],[150*M,85],[210*M,85],[270*M,-40],[300*M,25]],repeat:{on:true,from:2,to:6,count:3}},
+  {id:'p3',name:'Bake-out 125 °C',points:[[0,25],[45*M,125],[12*H+45*M,125],[13*H+30*M,25]],repeat:{on:false,from:2,to:3,count:2}},
+  {id:'p4',name:'Cold soak −65 °C',points:[[0,25],[60*M,-65],[180*M,-65],[240*M,25]],repeat:{on:false,from:2,to:3,count:2}},
+];
+const NOCAL={mode:'none',offset:0,gain:1,pts:[],date:null};
+const DEFAULT_CH=COLORS.map((c,i)=>({name:`Channel ${PLUG[i]}`,enabled:true,visible:true,color:plugColor(i),cal:clone(NOCAL)}));
+const DEFAULT_SET={port:'/dev/ttyUSB0',baud:9600,addr:1,poll:2,commTimeout:6,minSP:-70,maxSP:180,maxRamp:5,onStop:'hold',ambient:25,simSpeed:1};
+const S={
+  presets:store.get('presets',DEFAULT_PRESETS),
+  ch:store.get('channels',DEFAULT_CH),
+  set:Object.assign({},DEFAULT_SET,store.get('settings',{})),
+  showPV:true,showSP:true,win:3600,view:'run'
+};
+S.ch.forEach((c,i)=>c.color=plugColor(i));
+const save=()=>{if(LIVE)return liveSaveSoon();store.set('presets',S.presets);store.set('channels',S.ch);store.set('settings',S.set)};
+const css={};
+['line','line2','muted','dim','pv','sp','amber','amber2','up','down','yel','blue','panel'].forEach(k=>css[k]=getComputedStyle(document.documentElement).getPropertyValue('--'+k).trim());
+const corr=(i,raw)=>raw*S.ch[i].cal.gain+S.ch[i].cal.offset;
+
+/* ---------- profiles: repeat expansion ---------- */
+function expand(p){
+  const pts=p.points,r=p.repeat;
+  if(!r||!r.on||r.count<2)return pts.map(x=>[...x]);
+  const a=r.from-1,b=r.to-1;
+  if(a<0||b>=pts.length||b<=a)return pts.map(x=>[...x]);
+  const L=pts[b][0]-pts[a][0],out=pts.slice(0,b+1).map(x=>[...x]);
+  for(let k=1;k<r.count;k++)for(let i=a+1;i<=b;i++)out.push([pts[i][0]+k*L,pts[i][1]]);
+  for(let i=b+1;i<pts.length;i++)out.push([pts[i][0]+(r.count-1)*L,pts[i][1]]);
+  return out;
+}
+function loopBands(p){
+  const r=p.repeat;if(!r||!r.on||r.count<2)return[];
+  const a=r.from-1,b=r.to-1;if(a<0||b>=p.points.length||b<=a)return[];
+  const t0=p.points[a][0],L=p.points[b][0]-t0;
+  return Array.from({length:r.count},(_,k)=>({x0:t0+k*L,x1:t0+(k+1)*L,color:k%2?'rgba(255,160,40,.05)':'rgba(255,160,40,.11)'}));
+}
+function cycleOf(p,e){
+  const r=p.repeat;if(!r||!r.on||r.count<2)return null;
+  const a=r.from-1,b=r.to-1,t0=p.points[a][0],L=p.points[b][0]-t0;
+  if(e<t0)return`—/${r.count}`;
+  return`${Math.min(r.count,Math.floor((e-t0)/L)+1)}/${r.count}`;
+}
+const durE=pts=>pts[pts.length-1][0];
+function interp(pts,t){
+  if(t<=pts[0][0])return pts[0][1];
+  for(let i=1;i<pts.length;i++)if(t<=pts[i][0]){const[t0,v0]=pts[i-1],[t1,v1]=pts[i];return t1===t0?v1:v0+(v1-v0)*(t-t0)/(t1-t0)}
+  return pts[pts.length-1][1];
+}
+
+/* ---------- simulation: stands in for Watlow F4 + TC hat ---------- */
+const LIVE=location.protocol.startsWith('http');
+const T0=LIVE?0:Date.now()-20*M*1000;
+let simT=0,lastRec=-1e9;
+const cham={pv:23.8,sp:25};
+const tcOff=[0.6,-0.4,0.8,-1.1,0.5,-0.2,1.4,-0.7],tcTau=[45,80,120,160,200,260,320,400];
+const tc=tcOff.map(o=>cham.pv+o);
+const hist={t:[],pv:[],sp:[],tc:COLORS.map(()=>[])};
+const run={status:'idle',preset:null,elapsed:0,startT:0};
+const sim={commOk:true,lostFor:0};
+const AL={comm:'ok',commSince:0,f4:{active:false,acked:true,text:''}};
+const randn=()=>{let u=0;while(!u)u=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random())};
+function step(dt){
+  simT+=dt;
+  if(!sim.commOk){
+    sim.lostFor+=dt;
+    if(sim.lostFor>=S.set.commTimeout&&AL.comm!=='lost'){
+      AL.comm='lost';AL.commSince=simT-sim.lostFor;
+      if(run.status==='running'||run.status==='paused')run.status='fault';
+      setTimeout(refreshAll,0);
+    }
+  }else if(AL.comm==='lost'){AL.comm='restored';setTimeout(refreshAll,0)}
+  if(run.status==='running'&&sim.commOk){
+    run.elapsed=Math.min(run.elapsed+dt,durE(run.preset.exp));
+    cham.sp=interp(run.preset.exp,run.elapsed);
+    if(run.elapsed>=durE(run.preset.exp))finishRun();
+  }
+  cham.heat=Math.max(0,Math.min(100,(cham.sp-cham.pv)*25));cham.cool=Math.max(0,Math.min(100,(cham.pv-cham.sp)*25));
+  let d=(cham.sp-cham.pv)*dt/90;d=Math.max(-4/60*dt,Math.min(6/60*dt,d));cham.pv+=d;
+  for(let i=0;i<8;i++)tc[i]+=(cham.pv+tcOff[i]-tc[i])*Math.min(1,dt/tcTau[i]);
+  if(simT-lastRec>=2){
+    lastRec=simT;hist.t.push(simT);
+    hist.pv.push(sim.commOk?cham.pv+randn()*.02:NaN);
+    hist.sp.push(sim.commOk?cham.sp:NaN);
+    for(let i=0;i<8;i++)hist.tc[i].push(tc[i]+randn()*.03);
+    if(hist.t.length>44000){const n=hist.t.length-43200;hist.t.splice(0,n);hist.pv.splice(0,n);hist.sp.splice(0,n);hist.tc.forEach(a=>a.splice(0,n))}
+  }
+}
+function advance(sec){while(sec>1e-9){const d=Math.min(1,sec);step(d);sec-=d}}
+if(!LIVE)advance(20*M);
+const last=a=>a[a.length-1];
+function lastGood(a){for(let i=a.length-1;i>=0;i--)if(isFinite(a[i]))return a[i];return NaN}
+function rateOf(a){
+  const n=a.length;if(n<40)return NaN;
+  const avg=(x,y)=>{let s=0;for(let i=x;i<y;i++)s+=a[i];return s/(y-x)};
+  return(avg(n-5,n)-avg(n-35,n-30))/((hist.t[n-3]-hist.t[n-33])/60);
+}
+function windowStats(a,sec){
+  const n=a.length,k=Math.max(1,Math.round(sec/2));const xs=a.slice(Math.max(0,n-k));
+  const m=xs.reduce((s,x)=>s+x,0)/xs.length;
+  return{mean:m,sd:Math.sqrt(xs.reduce((s,x)=>s+(x-m)**2,0)/xs.length)};
+}
+const commLost=()=>AL.comm==='lost';
+
+/* ---------- live backend (page served by the Pi) ---------- */
+let liveDown=false,liveSaveT=null,histLastT=0,hatOk=true,LV=null;
+async function getJSON(p){const r=await fetch('/api/'+p,{cache:'no-store'});if(!r.ok)throw new Error(p+' '+r.status);return r.json()}
+async function api(p,body={}){
+  try{const r=await fetch('/api/'+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const j=await r.json();if(!r.ok||j.error)toast('ERROR · '+String(j.error||r.status).toUpperCase());await livePoll();return j}
+  catch(e){toast('ERROR · BACKEND NOT RESPONDING')}
+}
+function liveSaveSoon(){clearTimeout(liveSaveT);liveSaveT=setTimeout(()=>{
+  fetch('/api/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({presets:S.presets,channels:S.ch,settings:S.set})})
+    .then(r=>{if(!r.ok)throw 0}).catch(()=>toast('ERROR · SETTINGS NOT SAVED'))},300)}
+const nz=v=>v==null?NaN:v;
+function ingest(h){
+  for(let i=0;i<h.t.length;i++){hist.t.push(h.t[i]);hist.pv.push(nz(h.pv[i]));hist.sp.push(nz(h.sp[i]));for(let c=0;c<8;c++)hist.tc[c].push(nz(h.tc[c][i]))}
+  if(h.t.length)histLastT=h.t[h.t.length-1];
+  if(hist.t.length>44000){const n=hist.t.length-43200;hist.t.splice(0,n);hist.pv.splice(0,n);hist.sp.splice(0,n);hist.tc.forEach(a=>a.splice(0,n))}
+}
+const samePreset=(a,b)=>a&&b&&a.id===b.id&&a.name===b.name&&JSON.stringify(a.exp)===JSON.stringify(b.exp);
+function applyState(st){
+  LV=st;simT=st.now;const f=st.f4;
+  sim.commOk=f.fresh;AL.comm=f.comm==='init'?'ok':f.comm;AL.commSince=f.commSince||0;
+  if(f.pv!=null)cham.pv=f.pv;if(f.sp!=null)cham.sp=f.pendingSp!=null?f.pendingSp:f.sp;cham.heat=f.pwrHeat;cham.cool=f.pwrCool;
+  const a=[];if(f.alarm1)a.push(`ALARM 1 ACTIVE · CODE ${f.alarm1}`);if(f.alarm2)a.push(`ALARM 2 ACTIVE · CODE ${f.alarm2}`);if(f.inErr)a.push(`INPUT 1 SENSOR ERROR · CODE ${f.inErr}`);
+  AL.f4={active:a.length>0,acked:f.alarmAcked,text:a.join(' · ')};
+  const r=st.run;run.status=r.status;run.elapsed=r.elapsed;run.startT=r.startT;
+  if(!r.preset)run.preset=null;else if(!samePreset(run.preset,r.preset))run.preset=r.preset;
+  hatOk=st.hatOk;
+}
+async function livePoll(){
+  try{applyState(await getJSON('state'));ingest(await getJSON('history?since='+histLastT));liveDown=false}catch(e){liveDown=true}
+  updateLive();
+}
+async function liveInit(){
+  try{const c=await getJSON('config');if(c.presets)S.presets=c.presets;if(c.channels){S.ch=c.channels;S.ch.forEach((x,i)=>x.color=plugColor(i))}if(c.settings)Object.assign(S.set,c.settings);S.set.simSpeed=1}
+  catch(e){toast('ERROR · BACKEND NOT RESPONDING')}
+  hist.t.length=0;hist.pv.length=0;hist.sp.length=0;hist.tc.forEach(a=>a.length=0);histLastT=0;run.preset=null;
+  await livePoll();
+  const src=$('#stSrc');src.textContent='LIVE';src.className='v ok';
+  renderTiles();editPreset(S.presets[0]||null);if(S.view==='cal')renderCal();if(S.view==='system')renderSystem();
+  refreshAll();setInterval(livePoll,1000);
+}
+function updateLink(){
+  const box=document.getElementById('linkRows');if(!box||!LV)return;const f=LV.f4,s=S.set;
+  const ago=f.lastOk?Math.max(0,LV.now-f.lastOk).toFixed(1)+' s ago':'never';
+  const st=f.comm==='lost'?['NOT RESPONDING','down']:!f.fresh?['NO REPLY · RETRYING','']:['CONNECTED','up'];
+  const op={0:'STATIC SETPOINT',1:'F4 PROFILE PRE-RUN',2:'F4 PROFILE RUNNING',3:'F4 PROFILE ON HOLD'}[f.opMode]??'--';
+  const row=(k,v,cls='')=>`<div class="srow"><div class="k">${k}</div><b class="${cls}" style="font-size:19px">${v}</b></div>`;
+  box.innerHTML=row('F4 LINK',st[0],st[1])+row('LAST REPLY',ago)+row('PORT',`${esc(s.port)} · ${s.baud} 8N1 · addr ${s.addr}`)
+    +row('F4 MODE',op,f.opMode>0?'down':'')+row('UNITS / DECIMALS',`°${f.units||'-'} · ${f.decimals}`)
+    +row('LAST ERROR',f.error?esc(f.error).toUpperCase():'NONE',f.error?'down':'up')
+    +row('TC HAT',hatOk?'OK':'NO READINGS',hatOk?'up':'down');
+}
+
+/* ---------- run control ---------- */
+const runActive=()=>['running','paused','fault'].includes(run.status);
+function startRun(){
+  if(!run.preset||commLost())return;
+  if(LIVE)return api('run/start');
+  run.status='running';run.elapsed=0;run.startT=simT;toast(`STARTED · ${run.preset.name}`);refreshAll();
+}
+function pauseRun(){if(LIVE)return api('run/pause');run.status='paused';toast('PAUSED · CHAMBER HOLDING SETPOINT');refreshAll()}
+function resumeRun(){if(commLost())return;if(LIVE)return api('run/resume');run.status='running';toast('RESUMED');refreshAll()}
+function stopRun(){
+  const msg=commLost()?'The F4 is not responding, so no setpoint will be sent. The chamber keeps its last setpoint until communication returns.'
+    :S.set.onStop==='hold'?`The chamber will hold its current setpoint (${fmtT(cham.sp)} °C).`:`The chamber setpoint will be set to ${fmtT(S.set.ambient)} °C.`;
+  openConfirm({title:'Stop profile',msg,ok:'STOP PROFILE',danger:true,onOK(){
+    if(LIVE)return api('run/stop');
+    run.status='idle';run.elapsed=0;
+    if(S.set.onStop==='ambient'&&!commLost())cham.sp=S.set.ambient;
+    toast('PROFILE STOPPED');refreshAll();
+  }});
+}
+function finishRun(){
+  run.status='complete';
+  if(S.set.onStop==='ambient')cham.sp=S.set.ambient;
+  toast(`COMPLETE · ${run.preset.name}`);setTimeout(refreshAll,0);
+}
+function selectRunPreset(p){if(LIVE){api('run/select',{preset:{id:p.id,name:p.name,points:p.points,repeat:p.repeat}});return}run.preset={id:p.id,name:p.name,points:clone(p.points),repeat:clone(p.repeat),exp:expand(p)};run.status='idle';run.elapsed=0;refreshAll()}
+
+/* ---------- chart ---------- */
+function niceStep(range,n){const raw=range/n,p=10**Math.floor(Math.log10(raw)),f=raw/p;return(f<1.5?1:f<3?2:f<7?5:10)*p}
+function idxRange(t,a,b){
+  const n=t.length;if(!n)return[0,-1];
+  let lo=0,hi=n;while(lo<hi){const m=lo+hi>>1;t[m]<a?lo=m+1:hi=m}
+  const i0=Math.max(0,lo-1);lo=0;hi=n;while(lo<hi){const m=lo+hi>>1;t[m]<=b?lo=m+1:hi=m}
+  return[i0,Math.min(n-1,lo)];
+}
+const tzOff=new Date().getTimezoneOffset()*60;
+function clockTicks(a,b,pw){
+  const steps=[60,120,300,600,900,1800,3600,7200,10800,21600,43200];
+  const s=steps.find(s=>(b-a)/s<=pw/150)||86400,base=T0/1000-tzOff,out=[];
+  for(let v=Math.ceil((base+a)/s)*s;v<=base+b;v+=s){const d=new Date((v+tzOff)*1000);out.push({v:v-base,label:pad(d.getHours())+':'+pad(d.getMinutes())})}
+  return out;
+}
+function elapsedTicks(a,b,pw){
+  const steps=[300,600,900,1800,3600,7200,10800,21600,43200,86400];
+  const s=steps.find(s=>(b-a)/s<=pw/110)||172800,out=[];
+  for(let v=Math.ceil(a/s)*s;v<=b;v+=s)out.push({v,label:fmtHM(v)});
+  return out;
+}
+function drawChart(cv,o){
+  const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
+  const c=o.compact,fs=c?12:15;
+  const P=o.right?{l:c?22:32,r:c?50:96,t:c?8:16,b:c?22:32}:{l:c?44:62,r:c?10:18,t:c?8:12,b:c?22:32};
+  const pw=w-P.l-P.r,ph=h-P.t-P.b,{xMin,xMax}=o;if(pw<10||ph<10||!(xMax>xMin))return;
+  const val=(s,i)=>s.f?s.f(s.v[i]):s.v[i];
+  let lo=Infinity,hi=-Infinity;const take=v=>{if(v<lo)lo=v;if(v>hi)hi=v};
+  for(const s of o.series){const[i0,i1]=idxRange(s.t,xMin,xMax);for(let i=i0;i<=i1;i++){const v=val(s,i);if(isFinite(v))take(v)}}
+  for(const p of o.paths||[]){
+    const t0=p.pts[0][0],t1=p.pts[p.pts.length-1][0];if(t1<xMin||t0>xMax)continue;
+    for(const[t,v]of p.pts)if(t>=xMin&&t<=xMax)take(v);
+    take(interp(p.pts,Math.max(xMin,t0)));take(interp(p.pts,Math.min(xMax,t1)));
+  }
+  if(!isFinite(lo)){lo=20;hi=30}
+  const span=Math.max(hi-lo,o.minSpan||4),mid=(hi+lo)/2;lo=mid-span*.54;hi=mid+span*.54;
+  const st=niceStep(hi-lo,c?3:7);lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;
+  const X=t=>P.l+(t-xMin)/(xMax-xMin)*pw,Y=v=>P.t+(hi-v)/(hi-lo)*ph;
+  g.font=`700 ${fs}px Consolas,"DejaVu Sans Mono",monospace`;
+  for(const b of o.bands||[]){const x0=Math.max(P.l,X(b.x0)),x1=Math.min(P.l+pw,X(b.x1));if(x1>x0){g.fillStyle=b.color;g.fillRect(x0,P.t,x1-x0,ph)}}
+  g.lineWidth=1;const yl=[];
+  for(let v=lo;v<=hi+st*1e-6;v+=st){
+    const y=Math.round(Y(v))+.5,zero=Math.abs(v)<st*1e-6;
+    g.strokeStyle=zero?'#5a5a5a':'#303030';g.setLineDash(zero?[]:[1,4]);
+    g.beginPath();g.moveTo(P.l,y);g.lineTo(P.l+pw,y);g.stroke();
+    yl.push([y,minus(st<1?v.toFixed(1):String(Math.round(v)))]);
+  }
+  g.textBaseline='top';g.textAlign='center';
+  for(const tk of o.xTicks(xMin,xMax,pw)){
+    const x=Math.round(X(tk.v))+.5;if(x<P.l||x>P.l+pw)continue;
+    g.strokeStyle='#303030';g.setLineDash([1,4]);g.beginPath();g.moveTo(x,P.t);g.lineTo(x,P.t+ph);g.stroke();
+    g.fillStyle=css.muted;g.fillText(tk.label,x,P.t+ph+8);
+  }
+  g.setLineDash([]);g.strokeStyle='#4a4a4a';g.strokeRect(P.l+.5,P.t+.5,pw,ph);
+  g.save();g.beginPath();g.rect(P.l,P.t,pw,ph);g.clip();g.lineJoin='round';
+  const tags=[];
+  for(const s of o.series){
+    const[i0,i1]=idxRange(s.t,xMin,xMax);if(i1<=i0)continue;
+    const stride=Math.max(1,Math.floor((i1-i0)/(pw*1.5)));
+    g.strokeStyle=s.color;g.lineWidth=s.width||2;g.setLineDash(s.dash||[]);g.beginPath();
+    let pen=false;
+    const pt=i=>{const v=val(s,i);if(!isFinite(v)){pen=false;return}const x=X(s.t[i]),y=Y(v);pen?g.lineTo(x,y):g.moveTo(x,y);pen=true};
+    for(let i=i0;i<=i1;i+=stride)pt(i);pt(i1);g.stroke();
+    if(s.tag){for(let i=i1;i>=i0;i--){const v=val(s,i);if(isFinite(v)){tags.push({y:Y(v),v,color:s.color});break}}}
+  }
+  for(const p of o.paths||[]){
+    g.strokeStyle=p.color;g.lineWidth=p.width||2;g.setLineDash(p.dash||[]);g.globalAlpha=p.alpha??1;g.beginPath();
+    p.pts.forEach(([t,v],i)=>i?g.lineTo(X(t),Y(v)):g.moveTo(X(t),Y(v)));g.stroke();g.globalAlpha=1;g.setLineDash([]);
+    if(p.dots){g.fillStyle=p.color;for(const[t,v]of p.pts)g.fillRect(X(t)-5,Y(v)-5,10,10)}
+  }
+  if(o.now!=null){const x=Math.round(X(o.now))+.5;g.strokeStyle=css.amber;g.globalAlpha=.6;g.setLineDash([3,4]);g.beginPath();g.moveTo(x,P.t);g.lineTo(x,P.t+ph);g.stroke();g.setLineDash([]);g.globalAlpha=1}
+  if(o.marker){const x=X(o.marker.t),y=Y(o.marker.v);g.fillStyle=o.marker.color;g.fillRect(x-6,y-6,12,12);g.strokeStyle='#000';g.lineWidth=2;g.strokeRect(x-6,y-6,12,12)}
+  g.restore();
+  g.textBaseline='middle';g.textAlign=o.right?'left':'right';g.fillStyle=css.amber;g.font=`700 ${fs}px Consolas,"DejaVu Sans Mono",monospace`;
+  const tagYs=[];
+  if(tags.length){
+    tags.sort((a,b)=>a.y-b.y);const hh=22;
+    for(let i=0;i<tags.length;i++){tags[i].y=Math.max(tags[i].y,P.t+hh/2);if(i&&tags[i].y-tags[i-1].y<hh)tags[i].y=tags[i-1].y+hh}
+    const over=last(tags).y-(P.t+ph-hh/2);if(over>0)for(let i=tags.length-1;i>=0;i--){tags[i].y-=over;if(i&&tags[i].y-tags[i-1].y>=hh)break}
+    g.font=`700 14px Consolas,"DejaVu Sans Mono",monospace`;g.textAlign='center';g.textBaseline='middle';
+    for(const t of tags){tagYs.push(t.y);g.fillStyle=t.color;g.fillRect(P.l+pw+2,t.y-hh/2,P.r-6,hh);g.fillStyle='#000';g.fillText(fmtT(t.v),P.l+pw+2+(P.r-6)/2,t.y+1)}
+  }
+  g.textBaseline='middle';g.textAlign=o.right?'left':'right';g.fillStyle=css.amber;g.font=`700 ${fs}px Consolas,"DejaVu Sans Mono",monospace`;
+  for(const[y,t]of yl)if(!tagYs.some(ty=>Math.abs(ty-y)<20))g.fillText(t,o.right?P.l+pw+10:P.l-10,y);
+}
+function drawMain(){
+  let xMin,xMax=simT;
+  if(S.win==='all')xMin=hist.t[0];
+  else if(S.win==='run'&&run.preset&&run.status!=='idle'){xMin=run.startT;xMax=Math.max(simT,simT-run.elapsed+durE(run.preset.exp))}
+  else xMin=simT-(S.win==='run'?3600:S.win);
+  if(S.win!=='run')xMax=simT+(simT-xMin)*.01;
+  const series=[];
+  S.ch.forEach((c,i)=>{if(c.enabled&&c.visible)series.push({t:hist.t,v:hist.tc[i],f:r=>corr(i,r),color:c.color,width:2,tag:true})});
+  if(S.showSP)series.push({t:hist.t,v:hist.sp,color:css.sp,width:2,dash:[8,6]});
+  if(S.showPV)series.push({t:hist.t,v:hist.pv,color:css.pv,width:3,tag:true});
+  const paths=[];
+  if(runActive()&&S.showSP){
+    const pts0=run.preset.exp,o=simT-run.elapsed,pts=pts0.filter(p=>p[0]>run.elapsed).map(p=>[o+p[0],p[1]]);
+    pts.unshift([simT,interp(pts0,run.elapsed)]);
+    paths.push({pts,color:css.sp,width:2,dash:[2,6],alpha:.85});
+  }
+  drawChart($('#mainChart'),{right:true,xMin,xMax,series,paths,now:runActive()?simT:null,xTicks:clockTicks});
+}
+function drawMini(){
+  const cv=$('#miniChart');$('#miniEmpty').style.display=run.preset?'none':'grid';
+  if(!run.preset){cv.getContext('2d').clearRect(0,0,cv.width,cv.height);return}
+  const pts=run.preset.exp,e=run.elapsed,done=pts.filter(p=>p[0]<e);done.push([e,interp(pts,e)]);
+  const on=run.status!=='idle';
+  drawChart(cv,{compact:true,right:true,xMin:0,xMax:durE(pts),series:[],minSpan:10,xTicks:elapsedTicks,bands:loopBands(run.preset),
+    paths:[{pts,color:css.amber,width:2,dash:[5,5],alpha:.7},...(on?[{pts:done,color:css.up,width:3}]:[])],
+    marker:on?{t:e,v:interp(pts,e),color:css.up}:null});
+}
+
+/* ---------- run view DOM ---------- */
+const tileEls=[];
+function renderTiles(){
+  const box=$('#tiles');box.innerHTML='';tileEls.length=0;
+  ORDER.forEach(i=>{const c=S.ch[i];
+    const b=document.createElement('button');
+    b.className='tile'+(c.enabled?'':' off')+(c.enabled&&!c.visible?' hidden':'');
+    b.style.setProperty('--c',c.color);
+    b.innerHTML=`<div class="th"><i class="sq"></i>${lbl(i)}<span class="nm">${esc(c.name)}</span><span class="eye">${c.enabled?(c.visible?ICON.eye:ICON.eyeOff):''}</span></div><div class="val"><span>--</span><small>°C</small></div><div class="rt"></div>`;
+    b.onclick=()=>{if(!c.enabled){toast(`${lbl(i)} DISABLED · ENABLE IT ON THE CALIBRATE TAB`);return}c.visible=!c.visible;save();renderTiles();drawMain()};
+    box.appendChild(b);tileEls[i]={v:b.querySelector('.val span'),r:b.querySelector('.rt')};
+  });
+}
+let ctlKey='';
+function renderCtl(){
+  const key=run.status+'|'+!!run.preset+'|'+commLost();if(key===ctlKey)return;ctlKey=key;
+  const c=$('#ctl'),L=commLost();
+  if(run.status==='running')c.innerHTML=`<button class="key yel" id="bPause">${ICON.pause}PAUSE</button><button class="key red" id="bStop">${ICON.stop}STOP</button>`;
+  else if(run.status==='paused'||run.status==='fault')c.innerHTML=`<button class="key go" id="bResume" ${L?'disabled':''}>${ICON.play}RESUME</button><button class="key red" id="bStop">${ICON.stop}STOP</button>`;
+  else c.innerHTML=`<button class="key go" id="bStart" ${run.preset&&!L?'':'disabled'}>${ICON.play}${run.status==='complete'?'RUN AGAIN':'START PROFILE'}</button>`;
+  const on=(id,f)=>{const e=document.getElementById(id);if(e)e.onclick=f};
+  on('bStart',startRun);on('bPause',pauseRun);on('bResume',resumeRun);on('bStop',stopRun);
+}
+function renderBanner(){
+  const b=$('#banner'),t=$('#banTxt'),ack=$('#banAck');let show=true;
+  b.classList.remove('warn','blink');ack.style.display='';
+  if(LIVE&&liveDown){t.textContent='■ APP BACKEND NOT RESPONDING · NO DATA';ack.style.display='none';b.classList.add('blink','on');return}
+  if(AL.comm==='lost'){
+    t.textContent=`■ WATLOW F4 NOT RESPONDING · NO REPLY FOR ${fmtHMS(simT-AL.commSince)} · ALL COMMANDS SUSPENDED${run.status==='fault'?' · PROFILE HALTED':''}`;
+    ack.style.display='none';b.classList.add('blink');
+  }else if(AL.comm==='restored'){
+    b.classList.add('warn');
+    t.textContent=`▲ F4 COMMUNICATION RESTORED${run.status==='fault'?` · PROFILE HALTED AT ${fmtHMS(run.elapsed)} · RESUME OR STOP`:''}`;
+  }else if(AL.f4.active&&!AL.f4.acked){
+    t.textContent=`■ F4 ALARM · ${AL.f4.text}`;
+  }else show=false;
+  b.classList.toggle('on',show);
+}
+$('#banAck').onclick=()=>{if(LIVE){api('ack');return}if(AL.comm==='restored')AL.comm='ok';else if(AL.f4.active)AL.f4.acked=true;refreshAll();requestAnimationFrame(fit)};
+let bannerShown=false;
+function updateLive(){
+  const d=new Date(T0+simT*1000);
+  $('#clock').textContent=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
+  $('#date').textContent=pad(d.getDate())+' '+MON[d.getMonth()]+' '+String(d.getFullYear()).slice(2);
+  const L=commLost();
+  const mode=L&&!runActive()?'FAULT':run.status.toUpperCase();
+  const me=$('#stMode');me.textContent=mode;me.className='v '+({RUNNING:'ok',PAUSED:'warn',FAULT:'bad',COMPLETE:'blue'}[mode]||'');
+  const f4=$('#stF4');
+  if(L){f4.textContent='NO COMM';f4.className='v bad'}else if(!sim.commOk){f4.textContent='RETRY';f4.className='v warn'}
+  else if(AL.f4.active){f4.textContent='ALARM';f4.className='v bad'}else{f4.textContent='OK';f4.className='v ok'}
+  renderBanner();
+  const bs=$('#banner').classList.contains('on');if(bs!==bannerShown){bannerShown=bs;requestAnimationFrame(drawVisible)}
+  $('#phAddr').textContent=S.set.addr;
+  const hp=$('#stHat');hp.textContent=hatOk?'OK':'ERROR';hp.className='v '+(hatOk?'ok':'bad');
+  $('#pwr').innerHTML=sim.commOk&&cham.heat!=null?`<span class="${cham.heat>0?'amb':'mut'}">HEAT ${Math.round(cham.heat)}%</span> &nbsp;<span style="color:${cham.cool>0?'#5c9dff':'var(--muted)'}">COOL ${Math.round(cham.cool)}%</span>`:'<span class="mut">--</span>';
+  if(S.view==='system')updateLink();
+  const pv=$('#pv');pv.textContent=sim.commOk?fmtT(last(hist.pv)):fmtT(lastGood(hist.pv));pv.classList.toggle('stale',!sim.commOk);
+  $('#sp').innerHTML=fmtT(cham.sp)+' <span class="amb">°C</span>';
+  const r=rateOf(hist.pv);$('#rate').innerHTML=`<span class="${rateCls(r)}">${fmtRate(r)}</span> <span class="amb">°C/MIN</span>`;
+  const al=$('#f4al');al.textContent=L?'UNKNOWN':AL.f4.active?AL.f4.text.split(' · ')[0]:'NONE';al.className=L?'mut':AL.f4.active?'down':'up';
+  const sb=$('#btnSetSP');sb.disabled=runActive()||L;sb.textContent=L?'F4 NOT RESPONDING':runActive()?'PROFILE CONTROLS SETPOINT':'SET TEMPERATURE';
+  S.ch.forEach((c,i)=>{const t=tileEls[i];if(!t)return;
+    if(!c.enabled){t.v.textContent='OFF';t.r.textContent='DISABLED';return}
+    t.v.textContent=fmtT(corr(i,last(hist.tc[i])));const rr=rateOf(hist.tc[i]);t.r.innerHTML=`<span class="${c.visible?rateCls(rr):''}">${fmtRate(rr)} °C/MIN</span>`});
+  const pk=$('#btnPick');pk.disabled=runActive();
+  $('#runName').textContent=run.preset?run.preset.name:'No profile selected';
+  if(!pk.querySelector('svg'))pk.insertAdjacentHTML('beforeend',ICON.chev);
+  $('#runState').textContent=run.preset?run.status.toUpperCase():'';
+  if(run.preset){
+    const D=durE(run.preset.exp),e=run.elapsed,cyc=cycleOf(run.preset,e);
+    $('#progBar').style.width=(run.status==='idle'?0:100*e/D)+'%';
+    $('#progBar').style.background=run.status==='paused'?css.yel:run.status==='fault'?css.down:run.status==='complete'?css.blue:css.up;
+    $('#stE').textContent=fmtHMS(e);$('#stR').textContent=fmtHMS(D-e);
+    $('#stXl').textContent=cyc?'Cycle':'Total';$('#stX').textContent=cyc||fmtHMS(D);
+  }else{$('#progBar').style.width='0';['#stE','#stR','#stX'].forEach(s=>$(s).textContent='--')}
+  renderCtl();
+  const rb=$('#winSeg [data-w="run"]');rb.disabled=!(run.preset&&run.status!=='idle');
+  if(rb.disabled&&S.win==='run'){S.win=3600;syncWinSeg()}
+  if(S.view==='cal')updateCal();
+}
+function syncWinSeg(){$$('#winSeg button').forEach(b=>b.classList.toggle('on',String(S.win)===b.dataset.w))}
+$$('#winSeg button').forEach(b=>b.onclick=()=>{S.win=b.dataset.w==='all'||b.dataset.w==='run'?b.dataset.w:+b.dataset.w;syncWinSeg();drawMain()});
+$('#tgPV').onclick=e=>{S.showPV=!S.showPV;e.currentTarget.classList.toggle('on',S.showPV);drawMain()};
+$('#tgSP').onclick=e=>{S.showSP=!S.showSP;e.currentTarget.classList.toggle('on',S.showSP);drawMain()};
+$('#showAll').onclick=()=>{S.ch.forEach(c=>{if(c.enabled)c.visible=true});save();renderTiles();drawMain()};
+$('#hideAll').onclick=()=>{S.ch.forEach(c=>c.visible=false);save();renderTiles();drawMain()};
+$('#btnSetSP').onclick=()=>openKeypad({title:'Chamber setpoint',hint:`Sent to Watlow F4 · limits ${fmtT(S.set.minSP)} to ${fmtT(S.set.maxSP)} °C`,unit:'°C',value:cham.sp.toFixed(1),min:S.set.minSP,max:S.set.maxSP,
+  onOK:v=>{if(LIVE){api('setpoint',{value:v});toast(`SETPOINT ${fmtT(v)} °C SENT`);return}cham.sp=v;toast(`SETPOINT ${fmtT(v)} °C SENT`);refreshAll()}});
+$('#btnPick').onclick=()=>openChoice({title:'Select profile',value:run.preset&&run.preset.id,
+  options:S.presets.map((p,i)=>({label:p.name,value:p.id,n:i+1,sub:presetSub(p)})),
+  onPick:id=>selectRunPreset(S.presets.find(p=>p.id===id))});
+
+/* ---------- profiles view ---------- */
+let E=null;
+const presetSub=p=>{const x=expand(p),v=x.map(q=>q[1]),r=p.repeat;
+  return`${fmtHM(durE(x))} H · ${fmtT(Math.min(...v))} → ${fmtT(Math.max(...v))} °C${r&&r.on?` · ×${r.count} CYCLES`:''}`};
+function renderPresets(){
+  $('#presetCount').textContent=`${S.presets.length} saved`;
+  $('#presetList').innerHTML=S.presets.map((p,i)=>`<button class="item ${E&&E.id===p.id?'on':''}" data-id="${p.id}"><b><span class="n">${i+1})</span>${esc(p.name)}</b><span>${presetSub(p)}</span></button>`).join('')||'<div class="note" style="padding:16px">No presets yet</div>';
+  $$('#presetList .item').forEach(b=>b.onclick=()=>guardDirty(()=>editPreset(S.presets.find(p=>p.id===b.dataset.id))));
+}
+function guardDirty(fn){if(E&&E.dirty)openConfirm({title:'Discard changes',msg:`“${esc(E.name)}” has unsaved changes.`,ok:'DISCARD',danger:true,onOK:fn});else fn()}
+function editPreset(p){
+  E=p?{id:p.id,name:p.name,points:clone(p.points),repeat:clone(p.repeat||{on:false,from:2,to:p.points.length,count:2}),dirty:false}
+     :{id:null,name:'New profile',points:[[0,25],[30*M,25]],repeat:{on:false,from:1,to:2,count:2},dirty:true};
+  renderProfiles();
+}
+function validate(p){
+  const pts=p.points,errs=[],warns=[],r=p.repeat;
+  if(pts.length<2)errs.push({msg:'A profile needs at least 2 points'});
+  pts.forEach(([t,v],i)=>{
+    if(v<S.set.minSP||v>S.set.maxSP)errs.push({row:i,f:'v',msg:`Point ${i+1}: ${fmtT(v)} °C is outside the ${fmtT(S.set.minSP)} to ${fmtT(S.set.maxSP)} °C limit`});
+    if(i&&t<=pts[i-1][0])errs.push({row:i,f:'t',msg:`Point ${i+1}: time must be later than point ${i}`});
+  });
+  if(r&&r.on){
+    if(r.from<1||r.to>pts.length||r.from>=r.to)errs.push({rep:true,msg:`Repeat range ${r.from}–${r.to} is invalid (need 1 ≤ from < to ≤ ${pts.length})`});
+    else if(pts[r.from-1][1]!==pts[r.to-1][1])warns.push({msg:`Loop start (pt ${r.from}) and end (pt ${r.to}) temperatures differ; repeats start from ${fmtT(pts[r.to-1][1])} °C`});
+  }
+  if(!errs.length){
+    const x=expand(p);let worst=0;
+    for(let i=1;i<x.length;i++){const q=Math.abs(x[i][1]-x[i-1][1])/((x[i][0]-x[i-1][0])/60);if(q>worst)worst=q}
+    if(worst>S.set.maxRamp)warns.push({msg:`Steepest ramp ${worst.toFixed(1)} °C/min exceeds the ${S.set.maxRamp} °C/min warning limit`});
+  }
+  return{errs,warns};
+}
+function rampOf(pts,i){if(!i)return null;const dt=(pts[i][0]-pts[i-1][0])/60;return dt>0?(pts[i][1]-pts[i-1][1])/dt:null}
+function renderProfiles(){renderPresets();renderEditor();renderPreview()}
+function renderEditor(){
+  $('#pName').innerHTML=`<span>${esc(E.name)}</span>${ICON.pencil}`;
+  $('#pDirty').textContent=E.dirty?'■ UNSAVED':'';
+  const{errs}=validate(E),bad=(i,f)=>errs.some(e=>e.row===i&&e.f===f),r=E.repeat;
+  const inLoop=i=>r.on&&i>=r.from-1&&i<=r.to-1;
+  $('#ptsWrap').innerHTML=`<table class="pts"><thead><tr><th style="text-align:center">#</th><th>Time</th><th>Temp</th><th>Ramp</th><th></th></tr></thead><tbody>${
+    E.points.map(([t,v],i)=>{const rr=rampOf(E.points,i);
+      return`<tr class="${inLoop(i)?'loop':''}"><td class="idx">${inLoop(i)&&i===r.from-1?'↻':''}${i+1}</td>
+      <td><button class="cell ${bad(i,'t')?'bad':''}" data-act="t" data-i="${i}" ${i===0?'disabled':''}>${fmtHM(t)}${i?ICON.pencil:''}</button></td>
+      <td><button class="cell ${bad(i,'v')?'bad':''}" data-act="v" data-i="${i}">${fmtT(v)} °C${ICON.pencil}</button></td>
+      <td class="ramp ${rr!=null&&Math.abs(rr)>S.set.maxRamp?'hot':''}">${rr==null?'—':fmtRate(rr)+'/min'}</td>
+      <td style="width:60px"><button class="x" data-act="del" data-i="${i}" ${E.points.length<=2?'disabled':''}>${ICON.x}</button></td></tr>`}).join('')}</tbody></table>`;
+  const repBad=errs.some(e=>e.rep);
+  $('#repBox').innerHTML=`<span class="lbl">Repeat</span><button class="toggle ${r.on?'on':''}" data-act="rep-on">${r.on?'ON':'OFF'}</button>
+    <span class="m">PTS</span><button class="vbtn ${repBad?'bad':''}" data-act="rep-from" ${r.on?'':'disabled'}>${r.from}</button>
+    <span class="m">TO</span><button class="vbtn" data-act="rep-to" ${r.on?'':'disabled'}>${r.to}</button>
+    <span class="m">×</span><button class="vbtn" data-act="rep-n" ${r.on?'':'disabled'}>${r.count}</button><span class="m">TIMES</span>`;
+  $('#pAdd').innerHTML=`${ICON.plus}ADD POINT`;
+}
+function renderPreview(){
+  const{errs,warns}=validate(E),x=expand(E),v=x.map(p=>p[1]);
+  let steep=0;for(let i=1;i<x.length;i++){const q=rampOf(x,i);if(q!=null&&Math.abs(q)>Math.abs(steep))steep=q}
+  const D=Math.max(...x.map(p=>p[0]));
+  $('#pStats').innerHTML=[['Duration',fmtHM(D)+' H'],['Min',fmtT(Math.min(...v))+' °C'],['Max',fmtT(Math.max(...v))+' °C'],['Steepest',fmtRate(steep)+'/M']]
+    .map(([k,t])=>`<div><div class="lbl">${k}</div><div class="v">${t}</div></div>`).join('');
+  const all=[...errs.map(e=>['err',e.msg]),...warns.map(w=>['wrn',w.msg])];
+  $('#pMsgs').innerHTML=all.length?all.slice(0,3).map(([c,m])=>`<div class="msg ${c}">${m}</div>`).join('')+(all.length>3?`<div class="msg ${all[3][0]}">…and ${all.length-3} more</div>`:''):'<div class="msg okm">Profile valid</div>';
+  $('#prevNote').textContent=E.repeat.on?`${x.length} points after ${E.repeat.count}× repeat`:`${x.length} points`;
+  $('#pRevert').disabled=!E.dirty||!E.id;
+  $('#pSave').disabled=!E.dirty||errs.length>0;
+  $('#pSaveNew').disabled=errs.length>0;
+  $('#pLoad').innerHTML=`${ICON.play}LOAD TO RUN`;$('#pLoad').disabled=errs.length>0;
+  drawPreview();
+}
+function drawPreview(){
+  if(!E)return;const x=expand(E),D=Math.max(...x.map(p=>p[0]))||H;
+  drawChart($('#prevChart'),{right:true,xMin:0,xMax:D,series:[],minSpan:10,xTicks:elapsedTicks,bands:loopBands(E),
+    paths:[{pts:x,color:css.amber,width:3,dots:x.length<=40}]});
+}
+const markDirty=()=>{E.dirty=true;renderEditor();renderPreview()};
+$('#ptsWrap').onclick=e=>{
+  const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const i=+b.dataset.i;
+  if(b.dataset.act==='t')openKeypad({title:`Point ${i+1} · time`,hint:'Time from profile start · h:mm, or minutes',mode:'time',value:fmtHM(E.points[i][0]),min:60,max:999*H,onOK:v=>{E.points[i][0]=v;markDirty()}});
+  if(b.dataset.act==='v')openKeypad({title:`Point ${i+1} · temperature`,hint:`${fmtT(S.set.minSP)} to ${fmtT(S.set.maxSP)} °C`,unit:'°C',value:E.points[i][1].toFixed(1),min:S.set.minSP,max:S.set.maxSP,onOK:v=>{E.points[i][1]=v;markDirty()}});
+  if(b.dataset.act==='del'){E.points.splice(i,1);const r=E.repeat;if(r.to>E.points.length)r.to=E.points.length;if(r.from>=r.to)r.from=Math.max(1,r.to-1);markDirty()}
+};
+$('#repBox').onclick=e=>{
+  const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const r=E.repeat,n=E.points.length;
+  if(b.dataset.act==='rep-on'){r.on=!r.on;if(r.on&&(r.to>n||r.from>=r.to)){r.from=Math.min(2,n-1);r.to=n}markDirty()}
+  if(b.dataset.act==='rep-from')openKeypad({title:'Repeat from point',hint:`Loop starts at this point (1 – ${n-1})`,value:String(r.from),min:1,max:n-1,onOK:v=>{r.from=Math.round(v);markDirty()}});
+  if(b.dataset.act==='rep-to')openKeypad({title:'Repeat to point',hint:`Loop ends at this point (2 – ${n})`,value:String(r.to),min:2,max:n,onOK:v=>{r.to=Math.round(v);markDirty()}});
+  if(b.dataset.act==='rep-n')openKeypad({title:'Number of cycles',hint:'Total times the loop runs (2 – 999)',value:String(r.count),min:2,max:999,onOK:v=>{r.count=Math.round(v);markDirty()}});
+};
+$('#pAdd').onclick=()=>{const l=last(E.points);E.points.push([l[0]+30*M,l[1]]);markDirty();const w=$('#ptsWrap');w.scrollTop=w.scrollHeight};
+$('#pName').onclick=()=>openKeyboard({title:'Profile name',value:E.name,onOK:v=>{E.name=v;markDirty()}});
+$('#pNew').onclick=()=>guardDirty(()=>editPreset(null));
+$('#pDup').onclick=()=>guardDirty(()=>{E={id:null,name:E.name+' copy',points:clone(E.points),repeat:clone(E.repeat),dirty:true};renderProfiles()});
+$('#pDel').onclick=()=>{
+  if(!E.id){editPreset(S.presets[0]||null);return}
+  openConfirm({title:'Delete preset',msg:`“${esc(E.name)}” will be permanently deleted.`,ok:'DELETE',danger:true,onOK(){
+    S.presets=S.presets.filter(p=>p.id!==E.id);save();toast('PRESET DELETED');editPreset(S.presets[0]||null)}});
+};
+$('#pRevert').onclick=()=>editPreset(S.presets.find(p=>p.id===E.id));
+function savePreset(asNew){
+  if(asNew||!E.id){E.id='p'+Date.now().toString(36);S.presets.push({id:E.id,name:E.name,points:clone(E.points),repeat:clone(E.repeat)})}
+  else{const p=S.presets.find(p=>p.id===E.id);p.name=E.name;p.points=clone(E.points);p.repeat=clone(E.repeat)}
+  if(run.preset&&run.preset.id===E.id&&!runActive())selectRunPreset(E);
+  E.dirty=false;save();renderProfiles();toast(`SAVED · ${E.name}`);
+}
+$('#pSave').onclick=()=>savePreset(false);
+$('#pSaveNew').onclick=()=>savePreset(true);
+$('#pLoad').onclick=()=>{
+  if(runActive()){toast('STOP THE RUNNING PROFILE FIRST');return}
+  selectRunPreset(E);showView('run');toast(`LOADED · ${E.name} · PRESS START`);
+};
+
+/* ---------- calibrate view ---------- */
+let CAL={ch:ORDER[0],mode:'1pt',p:[{ref:0,raw:null},{ref:100,raw:null}]};
+function calSelect(i){
+  const c=S.ch[i].cal;
+  CAL={ch:i,mode:c.mode==='2pt'?'2pt':'1pt',p:[{ref:0,raw:null},{ref:100,raw:null}]};
+  c.pts.forEach((q,k)=>CAL.p[k]={ref:q.ref,raw:q.raw});
+  renderCal();
+}
+function calResult(){
+  const[a,b]=CAL.p;
+  if(CAL.mode==='1pt')return a.raw==null?null:{offset:a.ref-a.raw,gain:1};
+  if(a.raw==null||b.raw==null)return null;
+  if(Math.abs(b.raw-a.raw)<1)return{err:'Points are too close together; use references at least 10 °C apart'};
+  const gain=(b.ref-a.ref)/(b.raw-a.raw);return{gain,offset:a.ref-gain*a.raw};
+}
+const calLabel=c=>c.mode==='none'?'NONE':c.mode==='1pt'?'1-PT':'2-PT';
+function renderCalTable(){
+  $('#calBody').innerHTML=ORDER.map(i=>[S.ch[i],i]).map(([c,i])=>`<tr data-i="${i}" class="${i===CAL.ch?'sel':''}">
+    <td style="width:30px"><div class="sq2" style="--c:${c.color}"></div></td>
+    <td class="chn">${lbl(i)}<div style="font-size:12px;color:var(--muted);font-weight:400">HAT ${i+1}</div></td>
+    <td><button class="cell" data-act="name" data-i="${i}" style="max-width:300px">${esc(c.name)}${ICON.pencil}</button></td>
+    <td id="cr${i}" class="mut"></td><td id="cc${i}"></td>
+    <td><span class="calTag ${c.cal.mode!=='none'?'on':''}">${calLabel(c.cal)}</span></td>
+    <td><button class="toggle ${c.enabled?'on':''}" data-act="en" data-i="${i}">${c.enabled?'ON':'OFF'}</button></td>
+    <td><button class="toggle ${c.enabled&&c.visible?'on':''}" data-act="vis" data-i="${i}" ${c.enabled?'':'disabled'}>${c.enabled&&c.visible?'ON':'OFF'}</button></td></tr>`).join('');
+}
+function renderCal(){
+  renderCalTable();
+  const i=CAL.ch,c=S.ch[i],res=calResult(),two=CAL.mode==='2pt';
+  const ptRow=k=>{const q=CAL.p[k];return`<tr><td class="chn">PT ${k+1}</td>
+    <td><button class="vbtn" data-act="ref" data-k="${k}" style="min-width:150px">${fmtT(q.ref,2)} °C</button></td>
+    <td style="text-align:right">${q.raw==null?'<span class="mut">not captured</span>':fmtT(q.raw,2)+' °C'}</td>
+    <td style="width:170px"><button class="key amber" data-act="cap" data-k="${k}" style="width:100%;height:52px">CAPTURE</button></td></tr>`};
+  $('#calPanel').innerHTML=`
+    <div class="ph">Calibrate ${lbl(i)}<span class="r">${esc(c.name)}</span></div>
+    <div class="body" style="flex:1;overflow:auto">
+      <div class="big2">
+        <div><div class="lbl">Raw</div><div class="v" id="calRaw">--</div></div>
+        <div><div class="lbl">Corrected</div><div class="v" id="calCor">--</div></div>
+        <div><div class="lbl">Stability (30 s)</div><div class="v" id="calStab" style="font-size:24px;margin-top:14px">--</div></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px"><span class="lbl">Method</span>
+        <div class="seg"><button data-act="mode" data-m="1pt" class="${two?'':'on'}">1-POINT OFFSET</button><button data-act="mode" data-m="2pt" class="${two?'on':''}">2-POINT OFFSET + GAIN</button></div></div>
+      <table class="ptTbl"><thead><tr><th>Point</th><th>Reference</th><th style="text-align:right">Measured raw</th><th></th></tr></thead><tbody>${ptRow(0)}${two?ptRow(1):''}</tbody></table>
+      <div class="result">
+        <div><span>NEW OFFSET</span><br>${res&&!res.err?(res.offset>=0?'+':'')+fmtT(res.offset,3)+' °C':'--'}</div>
+        <div><span>NEW GAIN</span><br>${res&&!res.err?res.gain.toFixed(5):'--'}</div>
+        <div><span>APPLIED NOW</span><br>${calLabel(c.cal)}${c.cal.mode!=='none'?` · ${(c.cal.offset>=0?'+':'')+fmtT(c.cal.offset,3)} / ×${c.cal.gain.toFixed(5)}`:''}</div>
+        <div><span>DATE</span><br>${c.cal.date||'--'}</div>
+      </div>
+      ${res&&res.err?`<div class="msg err">${res.err}</div>`:''}
+      <div class="note">Put the probe in a known reference (ice bath = 0.00 °C) or next to a reference thermometer. Wait until stability reads STABLE, then CAPTURE. Capture averages the last 10 s of raw readings.${two?' For 2-point, use a second reference far from the first (e.g. boiling water or a dry-block calibrator).':''}</div>
+    </div>
+    <div class="foot">
+      <button class="key" data-act="clear" ${c.cal.mode==='none'?'disabled':''}>CLEAR CALIBRATION</button>
+      <button class="key amber" data-act="apply" ${res&&!res.err?'':'disabled'}>APPLY TO ${lbl(i)}</button>
+    </div>`;
+  updateCal();
+}
+function updateCal(){
+  S.ch.forEach((c,i)=>{const r=document.getElementById('cr'+i),k=document.getElementById('cc'+i);if(!r)return;
+    const raw=last(hist.tc[i]);r.textContent=c.enabled?fmtT(raw,2):'OFF';k.textContent=c.enabled?fmtT(corr(i,raw),2):'OFF'});
+  const i=CAL.ch,raw=last(hist.tc[i]),st=windowStats(hist.tc[i],30);
+  const r=document.getElementById('calRaw');if(!r)return;
+  r.innerHTML=fmtT(raw,2)+'<small>°C</small>';
+  document.getElementById('calCor').innerHTML=fmtT(corr(i,raw),2)+'<small>°C</small>';
+  const ok=st.sd<0.08,s=document.getElementById('calStab');
+  s.innerHTML=`<span class="${ok?'up':''}" style="${ok?'':'color:var(--yel)'}">${ok?'STABLE':'SETTLING'} ±${st.sd.toFixed(2)}</span>`;
+}
+$('#calBody').onclick=e=>{
+  const b=e.target.closest('[data-act]');
+  if(!b){const tr=e.target.closest('tr[data-i]');if(tr)calSelect(+tr.dataset.i);return}
+  if(b.disabled)return;const i=+b.dataset.i,c=S.ch[i];
+  if(b.dataset.act==='name')return openKeyboard({title:`${lbl(i)} name`,value:c.name,maxLen:24,onOK:v=>{c.name=v;save();renderCal();renderTiles();updateLive()}});
+  if(b.dataset.act==='en')c.enabled=!c.enabled;
+  if(b.dataset.act==='vis')c.visible=!c.visible;
+  save();renderCalTable();renderTiles();updateLive();
+};
+$('#calPanel').onclick=e=>{
+  const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const k=+b.dataset.k,i=CAL.ch;
+  if(b.dataset.act==='mode'){CAL.mode=b.dataset.m;renderCal()}
+  if(b.dataset.act==='ref')openKeypad({title:`Point ${k+1} reference`,hint:'Known true temperature at the probe',unit:'°C',value:CAL.p[k].ref.toFixed(2),min:-100,max:250,onOK:v=>{CAL.p[k].ref=v;renderCal()}});
+  if(b.dataset.act==='cap'){CAL.p[k].raw=windowStats(hist.tc[i],10).mean;toast(`CAPTURED PT ${k+1} · ${fmtT(CAL.p[k].raw,2)} °C RAW`);renderCal()}
+  if(b.dataset.act==='apply'){const r=calResult(),d=new Date(T0+simT*1000);
+    S.ch[i].cal={mode:CAL.mode,offset:r.offset,gain:r.gain,pts:CAL.p.slice(0,CAL.mode==='2pt'?2:1).map(q=>({...q})),date:`${pad(d.getDate())} ${MON[d.getMonth()]} ${d.getFullYear()}`};
+    save();renderCal();toast(`CALIBRATION APPLIED · ${lbl(i)}`)}
+  if(b.dataset.act==='clear')openConfirm({title:`Clear ${lbl(i)} calibration`,msg:'Readings will go back to the raw hat values.',ok:'CLEAR',danger:true,onOK(){S.ch[i].cal=clone(NOCAL);save();calSelect(i);toast(`CALIBRATION CLEARED · ${lbl(i)}`)}});
+};
+
+/* ---------- system view ---------- */
+function renderSystem(){
+  const s=S.set,row=(k,sub,ctl)=>`<div class="srow"><div class="k">${k}${sub?`<small>${sub}</small>`:''}</div>${ctl}</div>`;
+  const vb=(act,txt)=>`<button class="vbtn" data-act="${act}">${txt}</button>`;
+  const seg=(act,opts,cur)=>`<div class="seg">${opts.map(([v,l])=>`<button data-act="${act}" data-v="${v}" class="${String(v)===String(cur)?'on':''}">${l}</button>`).join('')}</div>`;
+  $('#view-system').innerHTML=`
+  <div class="panel"><div class="ph">Chamber controller<span class="r">Watlow F4 · Modbus RTU · RS-232</span></div><div class="rows">
+    ${row('SERIAL PORT','USB-RS232 adapter on the Pi',vb('port',s.port))}
+    ${row('BAUD RATE','Must match the F4 communications menu',vb('baud',s.baud))}
+    ${row('MODBUS ADDRESS','',vb('addr',s.addr))}
+    ${row('POLL INTERVAL','Chamber temperature and alarm status',vb('poll',s.poll+' s'))}
+    ${row('COMM TIMEOUT','No reply for this long → fault, commands stop',vb('commTimeout',s.commTimeout+' s'))}
+  </div></div>
+  <div class="panel"><div class="ph">Safety limits<span class="r">Tenney over-temp is independent</span></div><div class="rows">
+    ${row('MIN SETPOINT','Setpoints below this are refused',vb('minSP',fmtT(s.minSP)+' °C'))}
+    ${row('MAX SETPOINT','Setpoints above this are refused',vb('maxSP',fmtT(s.maxSP)+' °C'))}
+    ${row('RAMP WARNING','Profile editor warns above this rate',vb('maxRamp',s.maxRamp.toFixed(1)+' °C/min'))}
+  </div></div>
+  <div class="panel"><div class="ph">Profile behavior</div><div class="rows">
+    ${row('ON STOP / FINISH','',seg('onStop',[['hold','HOLD SETPOINT'],['ambient','GO TO AMBIENT']],s.onStop))}
+    ${row('AMBIENT SETPOINT','Used by “go to ambient”',vb('ambient',fmtT(s.ambient)+' °C'))}
+  </div></div>
+  <div class="panel"><div class="ph">Data logging<span class="r">SIFT</span></div><div class="rows">
+    ${row('SIFT','Logging to SIFT will be configured later',`<span class="calTag">NOT CONFIGURED</span>`)}
+  </div></div>
+  <div class="panel" style="grid-column:1/-1"><div class="ph">Demo · simulation<span class="r">Only exists while running on fake data</span></div><div class="rows">
+    ${row('SIMULATION SPEED','Speeds up the fake chamber',seg('simSpeed',[[1,'1×'],[10,'10×'],[60,'60×'],[300,'300×']],s.simSpeed))}
+    ${row('F4 COMMUNICATION',sim.commOk?'Cut the fake serial link to see the fault screen':'Link cut · fault after the comm timeout',`<button class="key ${sim.commOk?'red':'go'}" data-act="comm" style="min-width:260px">${sim.commOk?'SIMULATE COMM LOSS':'RESTORE COMM'}</button>`)}
+    ${row('F4 ALARM','Fake an alarm read from the F4',`<button class="key ${AL.f4.active?'go':'red'}" data-act="f4al" style="min-width:260px">${AL.f4.active?'CLEAR F4 ALARM':'TRIGGER F4 ALARM'}</button>`)}
+  </div></div>`;
+  if(LIVE){$('#view-system').lastElementChild.outerHTML='<div class="panel" style="grid-column:1/-1"><div class="ph">Live link<span class="r">Watlow F4 + thermocouple hat</span></div><div class="rows" id="linkRows"></div></div>';updateLink()}
+}
+$('#view-system').onclick=e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const s=S.set,a=b.dataset.act;
+  const done=()=>{save();renderSystem();if(E){renderEditor();renderPreview()}refreshAll()};
+  const num=(title,key,o)=>openKeypad(Object.assign({title,value:String(s[key]),onOK:v=>{s[key]=v;done()}},o));
+  if(a==='port')openChoice({title:'Serial port',value:s.port,options:['/dev/ttyUSB0','/dev/ttyUSB1','/dev/ttyAMA0','/dev/serial0'].map(p=>({label:p,value:p})),onPick:v=>{s.port=v;done()}});
+  if(a==='baud')openChoice({title:'Baud rate',value:s.baud,options:[9600,19200].map(p=>({label:String(p),value:p})),onPick:v=>{s.baud=v;done()}});
+  if(a==='addr')num('Modbus address','addr',{min:1,max:247,hint:'1 – 247'});
+  if(a==='poll')num('Poll interval','poll',{unit:'s',min:1,max:60,hint:'1 – 60 seconds'});
+  if(a==='commTimeout')num('Comm timeout','commTimeout',{unit:'s',min:2,max:120,hint:'2 – 120 seconds'});
+  if(a==='minSP')num('Min setpoint','minSP',{unit:'°C',min:-100,max:s.maxSP-1});
+  if(a==='maxSP')num('Max setpoint','maxSP',{unit:'°C',min:s.minSP+1,max:250});
+  if(a==='maxRamp')num('Ramp warning','maxRamp',{unit:'°C/min',min:.1,max:50});
+  if(a==='ambient')num('Ambient setpoint','ambient',{unit:'°C',min:s.minSP,max:s.maxSP});
+  if(a==='onStop'){s.onStop=b.dataset.v;done()}
+  if(a==='simSpeed'){s.simSpeed=+b.dataset.v;done()}
+  if(a==='comm'){sim.commOk=!sim.commOk;sim.lostFor=0;done()}
+  if(a==='f4al'){AL.f4.active?AL.f4={active:false,acked:true,text:''}:AL.f4={active:true,acked:false,text:'ALARM 1 · DEVIATION HIGH · INPUT 1'};done()}
+};
+
+/* ---------- modals ---------- */
+const ov=$('#overlay');let keyHandler=null;
+function openModal(title,html){ov.innerHTML=`<div class="modal"><div class="mh">${title}</div><div class="mb">${html}</div></div>`;ov.classList.add('on');return ov.firstChild}
+function closeModal(){ov.classList.remove('on');ov.innerHTML='';keyHandler=null}
+ov.addEventListener('click',e=>{if(e.target===ov)closeModal()});
+document.addEventListener('keydown',e=>{if(keyHandler){keyHandler(e);e.preventDefault()}});
+function openKeypad({title,hint,value,unit='',mode='num',min=-Infinity,max=Infinity,onOK}){
+  let str=String(value??''),fresh=true;const time=mode==='time',lbl={bk:'⌫',clr:'C',neg:'±'};
+  const keys=['7','8','9','bk','4','5','6','clr','1','2','3',time?':':'neg'];
+  const m=openModal(title,`${hint?`<div class="hint">${hint}</div>`:''}
+    <div class="kdisp"><span id="kv"></span><small>${unit}</small></div><div class="kerr" id="kerr"></div>
+    <div class="kpad">${keys.map(k=>`<button data-k="${k}" class="${lbl[k]?'fn':''}">${lbl[k]||k}</button>`).join('')}
+    <button data-k="0" class="w3">0</button><button data-k="." ${time?'disabled':''}>.</button>
+    <button data-k="cancel" class="w2 fn">CANCEL</button><button data-k="ok" class="w2 ok">ENTER</button></div>`);
+  const show=()=>{m.querySelector('#kv').textContent=str?minus(str):' '};show();
+  const fmtL=v=>time?fmtHM(v):minus(String(v));
+  const err=t=>m.querySelector('#kerr').textContent=t;
+  const press=k=>{
+    err('');
+    if(k==='cancel')return closeModal();
+    if(k==='ok'){const v=time?parseTime(str):parseFloat(str);
+      if(isNaN(v))return err(time?'Use h:mm (e.g. 1:30) or minutes':'Enter a number');
+      if(v<min||v>max)return err(`Must be between ${fmtL(min)} and ${fmtL(max)}`);
+      closeModal();return onOK(v)}
+    if(k==='bk'){str=fresh?'':str.slice(0,-1);fresh=false}
+    else if(k==='clr'){str='';fresh=false}
+    else if(k==='neg'){if(fresh){str='';fresh=false}str=str.startsWith('-')?str.slice(1):'-'+str}
+    else{if(fresh){str='';fresh=false}if((k==='.'&&(time||str.includes('.')))||(k===':'&&str.includes(':'))||str.length>=8)return;str+=k}
+    show();
+  };
+  m.querySelectorAll('.kpad button').forEach(b=>b.onclick=()=>press(b.dataset.k));
+  keyHandler=e=>{const k=e.key;
+    if(/^[0-9]$/.test(k)||k==='.'||(k===':'&&time))press(k);else if(k==='-'&&!time)press('neg');
+    else if(k==='Backspace')press('bk');else if(k==='Enter')press('ok');else if(k==='Escape')press('cancel')};
+}
+function openKeyboard({title,value,maxLen=40,onOK}){
+  let str=value||'',caps=false;const rows=['1234567890','qwertyuiop','asdfghjkl°','zxcvbnm-./'];
+  const m=openModal(title,`<div class="kdisp tdisp"><span id="kv"></span><i class="caret"></i></div>
+    <div class="kb">${rows.map(r=>`<div class="r">${[...r].map(ch=>`<button data-c="${ch}">${ch}</button>`).join('')}</div>`).join('')}
+    <div class="r"><button data-k="caps" class="wide">⇧ SHIFT</button><button data-k="space" class="space">SPACE</button><button data-k="bk" class="wide">⌫</button></div>
+    <div class="r"><button data-k="clr" class="wide">CLEAR</button><button data-k="cancel" class="wide">CANCEL</button><button data-k="ok" class="wide ok">ENTER</button></div></div>`);
+  const show=()=>{m.querySelector('#kv').textContent=str;m.querySelectorAll('[data-c]').forEach(b=>b.textContent=caps?b.dataset.c.toUpperCase():b.dataset.c);m.querySelector('[data-k=caps]').classList.toggle('on',caps)};show();
+  const add=ch=>{if(str.length<maxLen)str+=ch};
+  const press=k=>{
+    if(k==='cancel')return closeModal();
+    if(k==='ok'){const v=str.trim();if(!v)return;closeModal();return onOK(v)}
+    if(k==='caps')caps=!caps;else if(k==='space')add(' ');else if(k==='bk')str=str.slice(0,-1);else if(k==='clr')str='';
+    show();
+  };
+  m.querySelectorAll('.kb button').forEach(b=>b.onclick=()=>{if(b.dataset.c){add(caps?b.dataset.c.toUpperCase():b.dataset.c);caps=false;show()}else press(b.dataset.k)});
+  keyHandler=e=>{if(e.key==='Enter')press('ok');else if(e.key==='Escape')press('cancel');else if(e.key==='Backspace')press('bk');else if(e.key.length===1){add(e.key);show()}};
+}
+function openChoice({title,options,value,onPick}){
+  const m=openModal(title,`<div class="choices">${options.map((o,i)=>`<button class="item ${o.value===value?'on':''}" data-i="${i}"><b>${o.n?`<span class="n">${o.n})</span>`:''}${esc(o.label)}</b>${o.sub?`<span>${esc(o.sub)}</span>`:''}</button>`).join('')}</div>
+    <div class="mfoot"><button class="key" data-k="cancel">CANCEL</button></div>`);
+  m.querySelectorAll('.item').forEach(b=>b.onclick=()=>{closeModal();onPick(options[+b.dataset.i].value)});
+  m.querySelector('[data-k=cancel]').onclick=closeModal;
+  keyHandler=e=>{if(e.key==='Escape')closeModal();const n=+e.key;if(n>=1&&n<=options.length){closeModal();onPick(options[n-1].value)}};
+}
+function openConfirm({title,msg,ok='OK',danger,onOK}){
+  const m=openModal(title,`<div class="hint" style="font-size:18px;width:600px;line-height:1.5;color:var(--text)">${msg}</div>
+    <div class="mfoot"><button class="key" data-k="cancel">CANCEL</button><button class="key ${danger?'red':'amber'}" data-k="ok">${ok}</button></div>`);
+  m.querySelector('[data-k=cancel]').onclick=closeModal;
+  m.querySelector('[data-k=ok]').onclick=()=>{closeModal();onOK()};
+  keyHandler=e=>{if(e.key==='Escape')closeModal();if(e.key==='Enter'){closeModal();onOK()}};
+}
+let toastT;
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600)}
+
+/* ---------- views, layout, loop ---------- */
+function showView(v){
+  S.view=v;
+  $$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
+  $$('.view').forEach(s=>s.classList.toggle('on',s.id==='view-'+v));
+  if(v==='cal')renderCal();
+  if(v==='system')renderSystem();
+  updateLive();drawVisible();
+}
+$$('.tabs button').forEach(b=>b.onclick=()=>showView(b.dataset.view));
+document.addEventListener('keydown',e=>{if(!keyHandler&&/^[1-4]$/.test(e.key))showView(['run','profiles','cal','system'][+e.key-1])});
+function drawVisible(){if(S.view==='run'){drawMain();drawMini()}if(S.view==='profiles')drawPreview()}
+function refreshAll(){updateLive();drawVisible()}
+function fit(){
+  const st=$('#stage'),s=Math.min(innerWidth/1920,innerHeight/1080);
+  st.style.transform=`scale(${s})`;st.style.left=(innerWidth-1920*s)/2+'px';st.style.top=(innerHeight-1080*s)/2+'px';
+  drawVisible();
+}
+addEventListener('resize',fit);
+
+renderTiles();
+editPreset(S.presets[0]||null);
+if(!LIVE){if(S.presets[1])selectRunPreset(S.presets[1]);else if(S.presets[0])selectRunPreset(S.presets[0]);}
+fit();refreshAll();
+/* dev helpers: #profiles etc. opens a tab; ?demo starts the selected profile 3.5 h in; ?fault also cuts F4 comm */
+if(location.search.includes('demo')&&run.preset){startRun();advance(3.5*H)}
+if(location.search.includes('fault')){sim.commOk=false;advance(30)}
+if(LIVE)liveInit();
+const hv=location.hash.slice(1);if(['run','profiles','cal','system'].includes(hv))showView(hv);
+
+let lastReal=performance.now(),lastDraw=0;
+setInterval(()=>{
+  const now=performance.now(),dt=Math.min(1,(now-lastReal)/1000);lastReal=now;
+  if(!LIVE){advance(dt*S.set.simSpeed);updateLive()}
+  if(now-lastDraw>(S.set.simSpeed>1?250:1000)){lastDraw=now;drawVisible()}
+},250);
+</script>
+</body>
+</html>
