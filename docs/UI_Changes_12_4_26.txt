@@ -1,0 +1,10 @@
+Changes to be made
+Lock the browser so a user cannot zoom in on the web page, might need to do this on my end
+add pan and zoom through touch to the plots
+Make the background of the TC boxes on the bottom of the screen filled with there specific color
+Make it more clear weather or not a profile is loaded. maybe hide the profile buttons when not in use
+Add a band of oscillation for the indicators of if a tc is going up and down in temp so they dont flash between them so much. 
+Change the behavior of the profile to do step changes in command for a certain duration
+20 min 30c
+40 min 100c
+30 min -70c

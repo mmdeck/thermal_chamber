@@ -1,6 +1,6 @@
 # TJR Chamber Controller
 
-A touchscreen controller for a Tenney TJR (Watlow F4) on a Raspberry Pi 4, with 8 T-type thermocouples on a Sequent hat. It runs time/temperature profiles, does setpoint control and calibration, and raises comms-loss faults. Design rationale is in [docs/ADR.md](docs/ADR.md).
+A touchscreen controller for a Tenney TJR (Watlow F4) on a Raspberry Pi 4, with 8 T-type thermocouples on a Sequent hat. It runs step profiles (hold a temperature for a duration, optionally waiting for the chamber to arrive), does manual setpoint control and calibration, and raises comms-loss faults. Design rationale is in [docs/ADR.md](docs/ADR.md) and [docs/ADR-002-UI-changes.md](docs/ADR-002-UI-changes.md).
 
 ## Layout
 ```
@@ -10,8 +10,12 @@ deploy/            systemd unit, kiosk launcher, Firefox prefs, labwc autostart
 tools/             F4 probe / PID read / PID write+rollback, live test profile script
 data/              config.json (presets, channels, calibration), f4_pid_original.json (factory PID)
 logs/              live test results (cooling tuning runs 1–3)
-docs/ADR.md        architecture decisions and review findings
+tests/             unit tests for step profiles: python -m unittest discover -s tests (no hardware needed)
+docs/              ADR.md (architecture decisions, review findings), ADR-002 (UI changes, step profiles)
 ```
+
+## Previewing the UI without the chamber
+Open `ui/index.html` straight from disk in a browser and it runs on simulated data. `?demo` runs the first profile 25 min in, `?wait` does the same with every step waiting for arrival, `?fault` cuts the fake F4 link, and `#profiles` / `#cal` / `#system` open a tab. On a laptop, mouse wheel zooms the chart's time axis, Shift+wheel zooms temperature, and double-click resets.
 
 ## On the Pi (`thermal_chamber@10.30.1.241`, app in `~/thermal_chamber`)
 | Task | Command |
@@ -20,6 +24,12 @@ docs/ADR.md        architecture decisions and review findings
 | Backend logs | `journalctl -u thermal-chamber -f` |
 | Reload screen | `pkill -f "^/usr/lib/firefox/firefox --kiosk"` (it respawns) |
 | Restore factory F4 PID | `sudo systemctl stop thermal-chamber && python3 f4tune_write.py rollback && sudo systemctl start thermal-chamber` |
+
+## Updating an existing Pi
+`server.py`, `ui/index.html` and the config format change together, so deploy them together (an old server cannot run the new UI's step profiles).
+1. Copy `server.py` to `~/thermal_chamber/`, `ui/index.html` to `~/thermal_chamber/ui/`, and `deploy/user.js` to `~/thermal_chamber/user.js` (the kiosk copies it into its Firefox profile at launch).
+2. `sudo systemctl restart thermal-chamber`. On first start the server **deletes all old ramp presets** from `data/config.json` (it logs each one) and adds the example step preset. Channels, calibration and settings are kept.
+3. Reload the screen: `pkill -f "^/usr/lib/firefox/firefox --kiosk"`.
 
 ## Deploy to a fresh Pi
 1. Enable I²C (`sudo raspi-config nonint do_i2c 0`) and install Firefox. pyserial ships with the OS. Install the hat library: `pip install --user --break-system-packages smtc`.

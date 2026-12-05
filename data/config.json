@@ -2,156 +2,24 @@
  "presets": [
   {
    "id": "p1",
-   "name": "Quick check 50 \u00b0C",
-   "points": [
-    [
-     0,
-     25
-    ],
-    [
-     600,
-     50
-    ],
-    [
-     1500,
-     50
-    ],
-    [
-     2100,
-     25
-    ]
-   ],
-   "repeat": {
-    "on": false,
-    "from": 2,
-    "to": 3,
-    "count": 2
-   }
-  },
-  {
-   "id": "p2",
-   "name": "Thermal cycle \u221240/+85",
-   "points": [
-    [
-     0,
-     25
-    ],
-    [
-     1800,
-     -40
-    ],
-    [
-     5400,
-     -40
-    ],
-    [
-     9000,
-     85
-    ],
-    [
-     12600,
-     85
-    ],
-    [
-     16200,
-     -40
-    ],
-    [
-     18000,
-     25
-    ]
-   ],
-   "repeat": {
-    "on": true,
-    "from": 2,
-    "to": 6,
-    "count": 3
-   }
-  },
-  {
-   "id": "p3",
-   "name": "Bake-out 125 \u00b0C",
-   "points": [
-    [
-     0,
-     25
-    ],
-    [
-     2700,
-     125
-    ],
-    [
-     45900,
-     125
-    ],
-    [
-     48600,
-     25
-    ]
-   ],
-   "repeat": {
-    "on": false,
-    "from": 2,
-    "to": 3,
-    "count": 2
-   }
-  },
-  {
-   "id": "p4",
-   "name": "Cold soak \u221265 \u00b0C",
-   "points": [
-    [
-     0,
-     25
-    ],
-    [
-     3600,
-     -65
-    ],
-    [
-     10800,
-     -65
-    ],
-    [
-     14400,
-     25
-    ]
-   ],
-   "repeat": {
-    "on": false,
-    "from": 2,
-    "to": 3,
-    "count": 2
-   }
-  },
-  {
-   "id": "pmx9iwhvk",
-   "name": "Range Cycle",
-   "points": [
-    [
-     0,
-     25
-    ],
-    [
-     5400,
-     -70
-    ],
-    [
-     108000,
-     -70
-    ],
-    [
-     109800,
-     180
-    ],
-    [
-     216000,
-     180
-    ],
-    [
-     217800,
-     25
-    ]
+   "name": "Example step test",
+   "kind": "step",
+   "steps": [
+    {
+     "dur": 1200,
+     "temp": 30,
+     "wait": false
+    },
+    {
+     "dur": 2400,
+     "temp": 100,
+     "wait": false
+    },
+    {
+     "dur": 1800,
+     "temp": -70,
+     "wait": false
+    }
    ],
    "repeat": {
     "on": false,
@@ -331,8 +199,9 @@
   "commTimeout": 6,
   "minSP": -70,
   "maxSP": 180,
-  "maxRamp": 5,
   "onStop": "hold",
-  "ambient": 25
+  "ambient": 25,
+  "arriveBand": 2.0,
+  "arriveTimeout": 60
  }
 }

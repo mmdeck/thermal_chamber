@@ -14,8 +14,11 @@
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:#000;overflow:hidden}
-body{font-family:Consolas,"DejaVu Sans Mono","Liberation Mono",Menlo,monospace;color:var(--text);-webkit-user-select:none;user-select:none;touch-action:manipulation}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation;border-radius:0}
+/* touch-action:none stops the browser pinch-zooming the page (manipulation still allows it);
+   scrollable areas opt back in to vertical panning only. */
+body{font-family:Consolas,"DejaVu Sans Mono","Liberation Mono",Menlo,monospace;color:var(--text);-webkit-user-select:none;user-select:none;touch-action:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:none;border-radius:0}
+.list,.tblWrap,.choices,.scrollY,.list *,.tblWrap *,.choices *,.scrollY *{touch-action:pan-y}
 button[disabled]{cursor:default}
 #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;background:var(--bg);transform-origin:0 0;display:flex;flex-direction:column;overflow:hidden}
 .up{color:var(--up)} .down{color:var(--down)} .amb{color:var(--amber)} .mut{color:var(--muted)}
@@ -36,6 +39,12 @@ button[disabled]{cursor:default}
 .st .v{font-size:18px;font-weight:700;margin-top:4px;white-space:nowrap}
 .v.ok{color:var(--up)} .v.bad{color:var(--down)} .v.warn{color:var(--yel)} .v.dim{color:var(--dim)} .v.blue{color:#5c9dff}
 .st.clock .v{font-size:24px;margin-top:2px}
+/* one-touch "go to ambient" setpoint button in the status bar */
+.ambBtn{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:4px;padding:0 18px;margin:8px 10px;min-width:180px;background:var(--raise);box-shadow:inset 0 0 0 2px var(--amber)}
+.ambBtn .l{font-size:12px;color:var(--amber);letter-spacing:1.5px;font-weight:700}
+.ambBtn .v{font-size:20px;font-weight:700}
+.ambBtn:active{filter:brightness(1.35)}
+.ambBtn[disabled]{box-shadow:inset 0 0 0 1px var(--line2);opacity:.4}
 
 /* alarm banner */
 .banner{display:none;height:52px;flex:none;align-items:center;gap:16px;padding:0 10px 0 20px;background:var(--down);color:#000;font-size:19px;font-weight:700;letter-spacing:.5px}
@@ -98,8 +107,12 @@ canvas.fill{position:absolute;inset:0;width:100%;height:100%}
 .picker span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .picker svg{width:22px;height:22px;color:var(--amber);flex:none}
 .picker[disabled] svg{display:none}
+.prof .body>.spacer{flex:1}
+.pv.spv{font-size:80px;color:var(--sp)}
+#btnPick{height:60px;font-size:23px}
+.stepLine{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:22px}
 .mini{position:relative;flex:1;min-height:50px}
-.mini .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);font-size:16px;border:1px dashed var(--line2)}
+canvas.fill{touch-action:none}
 .bar{height:10px;background:#111;border:1px solid var(--line)}
 .bar>div{height:100%;width:0;background:var(--up)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
@@ -107,17 +120,23 @@ canvas.fill{position:absolute;inset:0;width:100%;height:100%}
 .ctl{display:flex;gap:10px}
 .ctl .key{flex:1;height:66px;font-size:20px}
 .tiles{grid-column:1/-1;display:grid;grid-template-columns:repeat(8,1fr);gap:12px}
-.tile{background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;text-align:left;min-width:0}
-.tile .th{height:34px;flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--head);border-bottom:1px solid var(--line);font-size:14px;font-weight:700;color:var(--amber);letter-spacing:1px}
-.tile .sq{width:12px;height:12px;background:var(--c);flex:none}
-.tile .nm{color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400;letter-spacing:0}
-.tile .eye{margin-left:auto;width:22px;height:22px;color:var(--muted);flex:none}
+/* plotted tiles are filled with the channel colour; hidden ones keep only a coloured outline */
+.tile{background:var(--c);border:0;color:#000;display:flex;flex-direction:column;text-align:left;min-width:0}
+.tile .th{height:34px;flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;background:color-mix(in srgb,var(--c) 72%,#000);font-size:14px;font-weight:700;color:#000;letter-spacing:1px}
+.tile .sq{width:12px;height:12px;background:#000;flex:none}
+.tile .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400;letter-spacing:0}
+.tile .eye{margin-left:auto;width:22px;height:22px;flex:none}
 .tile .val{font-size:44px;font-weight:700;padding:12px 12px 0;line-height:1;white-space:nowrap}
-.tile .val small{font-size:18px;color:var(--amber);margin-left:4px}
+.tile .val small{font-size:18px;margin-left:4px}
 .tile .rt{padding:0 12px 10px;font-size:15px;margin-top:auto;font-weight:700}
-.tile.hidden .val,.tile.hidden .rt{color:var(--dim)}
-.tile.hidden .sq{opacity:.3}
-.tile.off .val{color:var(--dim)}
+.tile.hidden{background:var(--panel);color:var(--muted);box-shadow:inset 0 0 0 4px var(--c)}
+.tile.hidden .th{background:transparent;color:var(--c)}
+.tile.hidden .sq{background:var(--c)}
+.tile.hidden .nm{color:var(--muted)}
+.tile.hidden .val small{color:var(--amber)}
+.tile.off{background:var(--panel);color:var(--dim);box-shadow:inset 0 0 0 1px var(--line)}
+.tile.off .th{background:var(--head);color:var(--dim)}
+.tile.off .sq{background:var(--dim)}
 
 /* profiles */
 #view-profiles{grid-template-columns:420px 660px 1fr;gap:12px}
@@ -185,6 +204,8 @@ tr.loop .idx{box-shadow:inset 4px 0 var(--amber);background:rgba(255,160,40,.07)
 .srow .k{flex:1;font-size:19px;font-weight:700}
 .srow .k small{display:block;font-size:14px;color:var(--muted);margin-top:4px;font-weight:400}
 .srow .vbtn{min-width:200px}
+#view-system .col{display:flex;flex-direction:column;gap:12px;min-width:0}
+#view-system .col .grow{flex:1}
 
 /* modals */
 #overlay{position:absolute;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:10}
@@ -230,6 +251,7 @@ tr.loop .idx{box-shadow:inset 4px 0 var(--amber);background:rgba(255,160,40,.07)
       <button data-view="system"><span class="fk">4</span>SYSTEM</button>
     </nav>
     <div class="status">
+      <button class="ambBtn" id="btnAmb"><span class="l">GO TO AMBIENT</span><span class="v" id="ambV">--</span></button>
       <div class="st"><span class="l">MODE</span><span class="v" id="stMode">IDLE</span></div>
       <div class="st"><span class="l">WATLOW F4</span><span class="v ok" id="stF4">OK</span></div>
       <div class="st"><span class="l">TC HAT</span><span class="v ok" id="stHat">OK</span></div>
@@ -252,6 +274,7 @@ tr.loop .idx{box-shadow:inset 4px 0 var(--amber);background:rgba(255,160,40,.07)
             <button data-w="all">ALL</button>
             <button data-w="run">PROFILE</button>
           </div>
+          <button class="key amber" style="height:48px;font-size:16px;display:none" id="liveBtn">▶ LIVE</button>
           <div class="spacer"></div>
           <button class="chip on" id="tgPV"><i></i>CHAMBER</button>
           <button class="chip on" id="tgSP"><i class="dash"></i>SETPOINT</button>
@@ -266,19 +289,35 @@ tr.loop .idx{box-shadow:inset 4px 0 var(--amber);background:rgba(255,160,40,.07)
           <div class="body">
             <div class="pvRow"><span class="pv" id="pv">--</span><span class="unit">°C</span></div>
             <div class="kvt">
-              <div><span>SETPOINT</span><b id="sp">--</b></div>
+              <div id="spRow"><span>SETPOINT</span><b id="sp">--</b></div>
               <div><span>RATE</span><b id="rate">--</b></div>
               <div><span>OUTPUT</span><b id="pwr">--</b></div>
               <div><span>F4 ALARMS</span><b id="f4al" class="up">NONE</b></div>
             </div>
-            <button class="key amber" style="height:64px;font-size:20px" id="btnSetSP">SET TEMPERATURE</button>
           </div>
         </div>
-        <div class="panel prof">
+        <!-- no profile loaded: a single operator setpoint -->
+        <div class="panel prof" id="manualPane">
+          <div class="ph">Manual setpoint<span class="r">No profile loaded</span></div>
+          <div class="body">
+            <div class="lbl">Set temperature</div>
+            <div class="pvRow"><span class="pv spv" id="mSp">--</span><span class="unit">°C</span></div>
+            <div class="kvt">
+              <div><span>CHAMBER − SETPOINT</span><b id="mDiff">--</b></div>
+              <div><span>STATUS</span><b id="mStat">--</b></div>
+            </div>
+            <div class="spacer"></div>
+            <button class="key amber" style="height:66px;font-size:20px" id="btnSetSP">SET TEMPERATURE</button>
+            <button class="key" style="height:56px;font-size:17px" id="btnLoad">LOAD PROFILE…</button>
+          </div>
+        </div>
+        <!-- profile loaded: name, current step, live tracker, controls -->
+        <div class="panel prof" id="profilePane" style="display:none">
           <div class="ph">Profile<span class="r" id="runState"></span></div>
           <div class="body">
-            <button class="picker" id="btnPick"><span id="runName">No profile selected</span></button>
-            <div class="mini"><canvas class="fill" id="miniChart"></canvas><div class="empty" id="miniEmpty">SELECT A PROFILE</div></div>
+            <button class="picker" id="btnPick"><span id="runName"></span></button>
+            <div class="stepLine" id="stepLine"></div>
+            <div class="mini"><canvas class="fill" id="miniChart"></canvas></div>
             <div class="bar"><div id="progBar"></div></div>
             <div class="stats">
               <div><div class="lbl">Elapsed</div><div class="v" id="stE">--</div></div>
@@ -310,7 +349,7 @@ tr.loop .idx{box-shadow:inset 4px 0 var(--amber);background:rgba(255,160,40,.07)
         <div class="foot"><button class="key" id="pAdd"></button></div>
       </div>
       <div class="panel">
-        <div class="ph">Preview<span class="r" id="prevNote"></span></div>
+        <div class="ph">Preview<span class="r" id="prevNote"></span><button class="key" style="height:30px;font-size:13px;padding:0 12px;display:none" id="prevReset">RESET ZOOM</button></div>
         <div class="prevChart"><canvas class="fill" id="prevChart"></canvas></div>
         <div class="pstats" id="pStats"></div>
         <div class="msgs" id="pMsgs"></div>
@@ -329,7 +368,7 @@ tr.loop .idx{box-shadow:inset 4px 0 var(--amber);background:rgba(255,160,40,.07)
         <div class="ph">Thermocouple channels<span class="r">Type T · CH = enclosure plug label · hat channel in grey</span></div>
         <div class="tblWrap"><table><thead><tr><th></th><th>CH</th><th>Name</th><th>Raw °C</th><th>Corrected °C</th><th>Calibration</th><th>Enabled</th><th>Plot</th></tr></thead><tbody id="calBody"></tbody></table></div>
       </div>
-      <div class="panel" id="calPanel"></div>
+      <div class="panel scrollY" id="calPanel"></div>
     </section>
 
     <!-- SYSTEM -->
@@ -377,8 +416,19 @@ const fmtT=(v,d=1)=>v==null||!isFinite(v)?'--':minus(v.toFixed(d));
 const pad=n=>String(n).padStart(2,'0');
 const fmtHM=sec=>{const s=Math.max(0,Math.round(sec));return Math.floor(s/H)+':'+pad(Math.floor(s%H/M))};
 const fmtHMS=sec=>{const s=Math.max(0,Math.round(sec));return Math.floor(s/H)+':'+pad(Math.floor(s%H/M))+':'+pad(s%M)};
-const fmtRate=r=>!isFinite(r)?'--':(r>0.05?'▲ +':r<-0.05?'▼ −':'■ ')+Math.abs(r).toFixed(1);
-const rateCls=r=>r>0.05?'up':r<-0.05?'down':'mut';
+/* Rising/falling indicators latch with hysteresis so noise around zero doesn't flicker them:
+   enter rising above +RATE_ENTER, fall back to steady only below +RATE_EXIT (falling mirrors). */
+const RATE_ENTER=0.20,RATE_EXIT=0.10,trendState={};
+function trend(key,r){
+  let s=trendState[key]||0;
+  if(!isFinite(r))s=0;
+  else if(s>0){if(r<RATE_EXIT)s=r<-RATE_ENTER?-1:0}
+  else if(s<0){if(r>-RATE_EXIT)s=r>RATE_ENTER?1:0}
+  else s=r>RATE_ENTER?1:r<-RATE_ENTER?-1:0;
+  return trendState[key]=s;
+}
+const fmtTrend=(r,s)=>!isFinite(r)?'--':s>0?'▲ +'+Math.abs(r).toFixed(1):s<0?'▼ −'+Math.abs(r).toFixed(1):'■ '+(Math.abs(r)<0.05?'0.0':minus(r.toFixed(1)));
+const trendCls=s=>s>0?'up':s<0?'down':'mut';
 function parseTime(s){
   if(!s)return NaN;
   if(s.includes(':')){const[h,m]=s.split(':');const hh=h===''?0:+h,mm=m===''?0:+m;
@@ -389,16 +439,16 @@ const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DE
 
 /* ---------- state ---------- */
 const DEFAULT_PRESETS=[
-  {id:'p1',name:'Quick check 50 °C',points:[[0,25],[10*M,50],[25*M,50],[35*M,25]],repeat:{on:false,from:2,to:3,count:2}},
-  {id:'p2',name:'Thermal cycle −40/+85',points:[[0,25],[30*M,-40],[90*M,-40],[150*M,85],[210*M,85],[270*M,-40],[300*M,25]],repeat:{on:true,from:2,to:6,count:3}},
-  {id:'p3',name:'Bake-out 125 °C',points:[[0,25],[45*M,125],[12*H+45*M,125],[13*H+30*M,25]],repeat:{on:false,from:2,to:3,count:2}},
-  {id:'p4',name:'Cold soak −65 °C',points:[[0,25],[60*M,-65],[180*M,-65],[240*M,25]],repeat:{on:false,from:2,to:3,count:2}},
+  {id:'p1',name:'Example step test',kind:'step',
+   steps:[{dur:20*M,temp:30,wait:false},{dur:40*M,temp:100,wait:false},{dur:30*M,temp:-70,wait:false}],
+   repeat:{on:false,from:1,to:2,count:2}},
 ];
+const isStep=p=>p&&p.kind==='step'&&Array.isArray(p.steps);
 const NOCAL={mode:'none',offset:0,gain:1,pts:[],date:null};
 const DEFAULT_CH=COLORS.map((c,i)=>({name:`Channel ${PLUG[i]}`,enabled:true,visible:true,color:plugColor(i),cal:clone(NOCAL)}));
-const DEFAULT_SET={port:'/dev/ttyUSB0',baud:9600,addr:1,poll:2,commTimeout:6,minSP:-70,maxSP:180,maxRamp:5,onStop:'hold',ambient:25,simSpeed:1};
+const DEFAULT_SET={port:'/dev/ttyUSB0',baud:9600,addr:1,poll:2,commTimeout:6,minSP:-70,maxSP:180,onStop:'hold',ambient:25,arriveBand:2,arriveTimeout:60,simSpeed:1};
 const S={
-  presets:store.get('presets',DEFAULT_PRESETS),
+  presets:(()=>{const p=store.get('presets',[]),ok=Array.isArray(p)?p.filter(isStep):[];return ok.length?ok:clone(DEFAULT_PRESETS)})(),
   ch:store.get('channels',DEFAULT_CH),
   set:Object.assign({},DEFAULT_SET,store.get('settings',{})),
   showPV:true,showSP:true,win:3600,view:'run'
@@ -409,30 +459,29 @@ const css={};
 ['line','line2','muted','dim','pv','sp','amber','amber2','up','down','yel','blue','panel'].forEach(k=>css[k]=getComputedStyle(document.documentElement).getPropertyValue('--'+k).trim());
 const corr=(i,raw)=>raw*S.ch[i].cal.gain+S.ch[i].cal.offset;
 
-/* ---------- profiles: repeat expansion ---------- */
-function expand(p){
-  const pts=p.points,r=p.repeat;
-  if(!r||!r.on||r.count<2)return pts.map(x=>[...x]);
+/* ---------- profiles: steps ----------
+   A profile is a list of steps {dur (s), temp (°C), wait}: the setpoint jumps to temp and holds for dur.
+   With wait on, the step's timer only starts once the chamber is within arriveBand of temp.
+   Mirrors expand_steps / Chamber._tick in server.py. */
+function expandSteps(p){
+  const st=p.steps,r=p.repeat||{},cp=(i,k)=>({dur:st[i].dur,temp:st[i].temp,wait:!!st[i].wait,n:i+1,cyc:k});
   const a=r.from-1,b=r.to-1;
-  if(a<0||b>=pts.length||b<=a)return pts.map(x=>[...x]);
-  const L=pts[b][0]-pts[a][0],out=pts.slice(0,b+1).map(x=>[...x]);
-  for(let k=1;k<r.count;k++)for(let i=a+1;i<=b;i++)out.push([pts[i][0]+k*L,pts[i][1]]);
-  for(let i=b+1;i<pts.length;i++)out.push([pts[i][0]+(r.count-1)*L,pts[i][1]]);
+  if(!r.on||r.count<2||a<0||b>=st.length||b<a)return st.map((_,i)=>cp(i,0));
+  const out=[];for(let i=0;i<a;i++)out.push(cp(i,0));
+  for(let k=1;k<=r.count;k++)for(let i=a;i<=b;i++)out.push(cp(i,k));
+  for(let i=b+1;i<st.length;i++)out.push(cp(i,0));
   return out;
 }
-function loopBands(p){
-  const r=p.repeat;if(!r||!r.on||r.count<2)return[];
-  const a=r.from-1,b=r.to-1;if(a<0||b>=p.points.length||b<=a)return[];
-  const t0=p.points[a][0],L=p.points[b][0]-t0;
-  return Array.from({length:r.count},(_,k)=>({x0:t0+k*L,x1:t0+(k+1)*L,color:k%2?'rgba(255,160,40,.05)':'rgba(255,160,40,.11)'}));
+const schedTotal=x=>x.reduce((s,q)=>s+q.dur,0);
+const schedStart=(x,i)=>{let t=0;for(let k=0;k<i;k++)t+=x[k].dur;return t};
+/* staircase [[t,temp],…] for charts, in schedule time (sum of durations) starting at t0 */
+function stairs(x,t0=0){const out=[];let t=t0;for(const q of x){out.push([t,q.temp]);t+=q.dur;out.push([t,q.temp])}return out}
+function loopBands(x){
+  const b=[];let t=0;
+  for(const q of x){if(q.cyc){const B=b[q.cyc-1];if(B)B.x1=t+q.dur;else b[q.cyc-1]={x0:t,x1:t+q.dur,color:q.cyc%2?'rgba(255,160,40,.11)':'rgba(255,160,40,.05)'}}t+=q.dur}
+  return b.filter(Boolean);
 }
-function cycleOf(p,e){
-  const r=p.repeat;if(!r||!r.on||r.count<2)return null;
-  const a=r.from-1,b=r.to-1,t0=p.points[a][0],L=p.points[b][0]-t0;
-  if(e<t0)return`—/${r.count}`;
-  return`${Math.min(r.count,Math.floor((e-t0)/L)+1)}/${r.count}`;
-}
-const durE=pts=>pts[pts.length-1][0];
+const fmtDur=s=>{const m=Math.round(s/M);return m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+pad(m%60)+' min':'')};
 function interp(pts,t){
   if(t<=pts[0][0])return pts[0][1];
   for(let i=1;i<pts.length;i++)if(t<=pts[i][0]){const[t0,v0]=pts[i-1],[t1,v1]=pts[i];return t1===t0?v1:v0+(v1-v0)*(t-t0)/(t1-t0)}
@@ -447,7 +496,10 @@ const cham={pv:23.8,sp:25};
 const tcOff=[0.6,-0.4,0.8,-1.1,0.5,-0.2,1.4,-0.7],tcTau=[45,80,120,160,200,260,320,400];
 const tc=tcOff.map(o=>cham.pv+o);
 const hist={t:[],pv:[],sp:[],tc:COLORS.map(()=>[])};
-const run={status:'idle',preset:null,elapsed:0,startT:0};
+/* run state, same shape as server.py: elapsed = run time excluding pauses; stepIdx indexes preset.exp;
+   phase 'waiting' (for arrival, timer stopped) or 'soaking' (stepElapsed counting toward dur) */
+const newRun=preset=>({status:'idle',preset,elapsed:0,startT:0,stepIdx:0,stepElapsed:0,phase:'soaking',waitElapsed:0,arriveLate:false,arriveAcked:true});
+const run=newRun(null);
 const sim={commOk:true,lostFor:0};
 const AL={comm:'ok',commSince:0,f4:{active:false,acked:true,text:''}};
 const randn=()=>{let u=0;while(!u)u=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random())};
@@ -461,11 +513,7 @@ function step(dt){
       setTimeout(refreshAll,0);
     }
   }else if(AL.comm==='lost'){AL.comm='restored';setTimeout(refreshAll,0)}
-  if(run.status==='running'&&sim.commOk){
-    run.elapsed=Math.min(run.elapsed+dt,durE(run.preset.exp));
-    cham.sp=interp(run.preset.exp,run.elapsed);
-    if(run.elapsed>=durE(run.preset.exp))finishRun();
-  }
+  runTick(dt);
   cham.heat=Math.max(0,Math.min(100,(cham.sp-cham.pv)*25));cham.cool=Math.max(0,Math.min(100,(cham.pv-cham.sp)*25));
   let d=(cham.sp-cham.pv)*dt/90;d=Math.max(-4/60*dt,Math.min(6/60*dt,d));cham.pv+=d;
   for(let i=0;i<8;i++)tc[i]+=(cham.pv+tcOff[i]-tc[i])*Math.min(1,dt/tcTau[i]);
@@ -478,6 +526,22 @@ function step(dt){
   }
 }
 function advance(sec){while(sec>1e-9){const d=Math.min(1,sec);step(d);sec-=d}}
+/* simulator copy of server.py Chamber._tick / _enter_step */
+function runTick(dt){
+  if(run.status!=='running'||!sim.commOk)return;
+  run.elapsed+=dt;const q=run.preset.exp[run.stepIdx];
+  if(run.phase==='waiting'){
+    run.waitElapsed+=dt;
+    if(Math.abs(cham.pv-q.temp)<=S.set.arriveBand)Object.assign(run,{phase:'soaking',arriveLate:false,arriveAcked:true});
+    else if(S.set.arriveTimeout>0&&!run.arriveLate&&run.waitElapsed>=S.set.arriveTimeout*M){run.arriveLate=true;run.arriveAcked=false;setTimeout(refreshAll,0)}
+  }else{run.stepElapsed+=dt;if(run.stepElapsed>=q.dur)enterStep(run.stepIdx+1)}
+}
+function enterStep(i){
+  const x=run.preset.exp;
+  if(i>=x.length){Object.assign(run,{stepIdx:x.length-1,stepElapsed:last(x).dur,phase:'soaking',arriveLate:false,arriveAcked:true});finishRun();return}
+  Object.assign(run,{stepIdx:i,stepElapsed:0,waitElapsed:0,phase:x[i].wait?'waiting':'soaking',arriveLate:false,arriveAcked:true});
+  cham.sp=x[i].temp;
+}
 if(!LIVE)advance(20*M);
 const last=a=>a[a.length-1];
 function lastGood(a){for(let i=a.length-1;i>=0;i--)if(isFinite(a[i]))return a[i];return NaN}
@@ -517,7 +581,9 @@ function applyState(st){
   if(f.pv!=null)cham.pv=f.pv;if(f.sp!=null)cham.sp=f.pendingSp!=null?f.pendingSp:f.sp;cham.heat=f.pwrHeat;cham.cool=f.pwrCool;
   const a=[];if(f.alarm1)a.push(`ALARM 1 ACTIVE · CODE ${f.alarm1}`);if(f.alarm2)a.push(`ALARM 2 ACTIVE · CODE ${f.alarm2}`);if(f.inErr)a.push(`INPUT 1 SENSOR ERROR · CODE ${f.inErr}`);
   AL.f4={active:a.length>0,acked:f.alarmAcked,text:a.join(' · ')};
-  const r=st.run;run.status=r.status;run.elapsed=r.elapsed;run.startT=r.startT;
+  const r=st.run;
+  Object.assign(run,{status:r.status,elapsed:r.elapsed,startT:r.startT,stepIdx:r.stepIdx||0,stepElapsed:r.stepElapsed||0,
+    phase:r.phase||'soaking',waitElapsed:r.waitElapsed||0,arriveLate:!!r.arriveLate,arriveAcked:r.arriveAcked!==false});
   if(!r.preset)run.preset=null;else if(!samePreset(run.preset,r.preset))run.preset=r.preset;
   hatOk=st.hatOk;
 }
@@ -526,7 +592,7 @@ async function livePoll(){
   updateLive();
 }
 async function liveInit(){
-  try{const c=await getJSON('config');if(c.presets)S.presets=c.presets;if(c.channels){S.ch=c.channels;S.ch.forEach((x,i)=>x.color=plugColor(i))}if(c.settings)Object.assign(S.set,c.settings);S.set.simSpeed=1}
+  try{const c=await getJSON('config');if(c.presets)S.presets=c.presets.filter(isStep);if(c.channels){S.ch=c.channels;S.ch.forEach((x,i)=>x.color=plugColor(i))}if(c.settings)Object.assign(S.set,c.settings);S.set.simSpeed=1}
   catch(e){toast('ERROR · BACKEND NOT RESPONDING')}
   hist.t.length=0;hist.pv.length=0;hist.sp.length=0;hist.tc.forEach(a=>a.length=0);histLastT=0;run.preset=null;
   await livePoll();
@@ -551,16 +617,24 @@ const runActive=()=>['running','paused','fault'].includes(run.status);
 function startRun(){
   if(!run.preset||commLost())return;
   if(LIVE)return api('run/start');
-  run.status='running';run.elapsed=0;run.startT=simT;toast(`STARTED · ${run.preset.name}`);refreshAll();
+  Object.assign(run,newRun(run.preset),{status:'running',startT:simT});enterStep(0);
+  toast(`STARTED · ${run.preset.name}`);refreshAll();
 }
 function pauseRun(){if(LIVE)return api('run/pause');run.status='paused';toast('PAUSED · CHAMBER HOLDING SETPOINT');refreshAll()}
-function resumeRun(){if(commLost())return;if(LIVE)return api('run/resume');run.status='running';toast('RESUMED');refreshAll()}
+function resumeRun(){
+  if(commLost())return;if(LIVE)return api('run/resume');
+  run.status='running';cham.sp=run.preset.exp[run.stepIdx].temp;toast('RESUMED');refreshAll();
+}
+function unloadRun(){
+  if(LIVE)return api('run/clear').then(()=>{ctlKey='';refreshAll()});
+  Object.assign(run,newRun(null));toast('PROFILE UNLOADED · MANUAL SETPOINT');refreshAll();
+}
 function stopRun(){
   const msg=commLost()?'The F4 is not responding, so no setpoint will be sent. The chamber keeps its last setpoint until communication returns.'
     :S.set.onStop==='hold'?`The chamber will hold its current setpoint (${fmtT(cham.sp)} °C).`:`The chamber setpoint will be set to ${fmtT(S.set.ambient)} °C.`;
   openConfirm({title:'Stop profile',msg,ok:'STOP PROFILE',danger:true,onOK(){
     if(LIVE)return api('run/stop');
-    run.status='idle';run.elapsed=0;
+    Object.assign(run,newRun(run.preset));
     if(S.set.onStop==='ambient'&&!commLost())cham.sp=S.set.ambient;
     toast('PROFILE STOPPED');refreshAll();
   }});
@@ -570,7 +644,38 @@ function finishRun(){
   if(S.set.onStop==='ambient')cham.sp=S.set.ambient;
   toast(`COMPLETE · ${run.preset.name}`);setTimeout(refreshAll,0);
 }
-function selectRunPreset(p){if(LIVE){api('run/select',{preset:{id:p.id,name:p.name,points:p.points,repeat:p.repeat}});return}run.preset={id:p.id,name:p.name,points:clone(p.points),repeat:clone(p.repeat),exp:expand(p)};run.status='idle';run.elapsed=0;refreshAll()}
+function selectRunPreset(p){
+  const q={id:p.id,name:p.name,kind:'step',steps:clone(p.steps),repeat:clone(p.repeat)};
+  if(LIVE){api('run/select',{preset:q});return}
+  q.exp=expandSteps(q);Object.assign(run,newRun(q));refreshAll();
+}
+/* schedule position (sum of durations done), remaining time, and loop cycle of the loaded profile */
+function schedPos(){
+  if(!run.preset||run.status==='idle')return 0;const x=run.preset.exp;
+  return run.status==='complete'?schedTotal(x):schedStart(x,run.stepIdx)+run.stepElapsed;
+}
+function remainInfo(){
+  const x=run.preset.exp;
+  if(run.status==='complete')return{sec:0,atLeast:false};
+  if(run.status==='idle')return{sec:schedTotal(x),atLeast:x.some(q=>q.wait)};
+  const i=run.stepIdx;let sec=x[i].dur-run.stepElapsed,atLeast=run.phase==='waiting';
+  for(let k=i+1;k<x.length;k++){sec+=x[k].dur;if(x[k].wait)atLeast=true}
+  return{sec,atLeast};
+}
+function cycleOf(){
+  const x=run.preset.exp,r=run.preset.repeat;if(!r||!r.on||r.count<2)return null;
+  if(run.status==='idle')return`—/${r.count}`;
+  const q=x[run.stepIdx];if(q.cyc)return`${q.cyc}/${r.count}`;
+  return run.stepIdx<x.findIndex(s=>s.cyc)?`—/${r.count}`:`${r.count}/${r.count}`;
+}
+function stepLine(){
+  const x=run.preset.exp,n=x.length;
+  if(run.status==='idle')return`${n} STEP${n>1?'S':''} · STARTS AT ${fmtT(x[0].temp)} °C`;
+  if(run.status==='complete')return`<span style="color:#5c9dff">ALL ${n} STEPS DONE</span>`;
+  const q=x[run.stepIdx],h=`STEP ${run.stepIdx+1}/${n} · ${fmtT(q.temp)} °C`;
+  if(run.phase==='waiting')return`<span style="color:var(--yel)">${h} · WAITING ±${fmtT(S.set.arriveBand)} · ${fmtHMS(run.waitElapsed)}</span>`;
+  return`${h} · <span class="amb">SOAK</span> ${fmtHMS(run.stepElapsed)} / ${fmtHMS(q.dur)}`;
+}
 
 /* ---------- chart ---------- */
 function niceStep(range,n){const raw=range/n,p=10**Math.floor(Math.log10(raw)),f=raw/p;return(f<1.5?1:f<3?2:f<7?5:10)*p}
@@ -602,21 +707,25 @@ function drawChart(cv,o){
   const P=o.right?{l:c?22:32,r:c?50:96,t:c?8:16,b:c?22:32}:{l:c?44:62,r:c?10:18,t:c?8:12,b:c?22:32};
   const pw=w-P.l-P.r,ph=h-P.t-P.b,{xMin,xMax}=o;if(pw<10||ph<10||!(xMax>xMin))return;
   const val=(s,i)=>s.f?s.f(s.v[i]):s.v[i];
-  let lo=Infinity,hi=-Infinity;const take=v=>{if(v<lo)lo=v;if(v>hi)hi=v};
-  for(const s of o.series){const[i0,i1]=idxRange(s.t,xMin,xMax);for(let i=i0;i<=i1;i++){const v=val(s,i);if(isFinite(v))take(v)}}
-  for(const p of o.paths||[]){
-    const t0=p.pts[0][0],t1=p.pts[p.pts.length-1][0];if(t1<xMin||t0>xMax)continue;
-    for(const[t,v]of p.pts)if(t>=xMin&&t<=xMax)take(v);
-    take(interp(p.pts,Math.max(xMin,t0)));take(interp(p.pts,Math.min(xMax,t1)));
+  let lo=Infinity,hi=-Infinity,st;const take=v=>{if(v<lo)lo=v;if(v>hi)hi=v};
+  if(o.yRange){[lo,hi]=o.yRange;st=niceStep(hi-lo,c?3:7)}  // temperature axis zoomed by the operator
+  else{
+    for(const s of o.series){const[i0,i1]=idxRange(s.t,xMin,xMax);for(let i=i0;i<=i1;i++){const v=val(s,i);if(isFinite(v))take(v)}}
+    for(const p of o.paths||[]){
+      const t0=p.pts[0][0],t1=p.pts[p.pts.length-1][0];if(t1<xMin||t0>xMax)continue;
+      for(const[t,v]of p.pts)if(t>=xMin&&t<=xMax)take(v);
+      take(interp(p.pts,Math.max(xMin,t0)));take(interp(p.pts,Math.min(xMax,t1)));
+    }
+    if(!isFinite(lo)){lo=20;hi=30}
+    const span=Math.max(hi-lo,o.minSpan||4),mid=(hi+lo)/2;lo=mid-span*.54;hi=mid+span*.54;
+    st=niceStep(hi-lo,c?3:7);lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;
   }
-  if(!isFinite(lo)){lo=20;hi=30}
-  const span=Math.max(hi-lo,o.minSpan||4),mid=(hi+lo)/2;lo=mid-span*.54;hi=mid+span*.54;
-  const st=niceStep(hi-lo,c?3:7);lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;
+  cv._lay={P,pw,ph,xMin,xMax,lo,hi};  // read by the pan/zoom gestures
   const X=t=>P.l+(t-xMin)/(xMax-xMin)*pw,Y=v=>P.t+(hi-v)/(hi-lo)*ph;
   g.font=`700 ${fs}px Consolas,"DejaVu Sans Mono",monospace`;
   for(const b of o.bands||[]){const x0=Math.max(P.l,X(b.x0)),x1=Math.min(P.l+pw,X(b.x1));if(x1>x0){g.fillStyle=b.color;g.fillRect(x0,P.t,x1-x0,ph)}}
   g.lineWidth=1;const yl=[];
-  for(let v=lo;v<=hi+st*1e-6;v+=st){
+  for(let v=Math.ceil(lo/st-1e-6)*st;v<=hi+st*1e-6;v+=st){
     const y=Math.round(Y(v))+.5,zero=Math.abs(v)<st*1e-6;
     g.strokeStyle=zero?'#5a5a5a':'#303030';g.setLineDash(zero?[]:[1,4]);
     g.beginPath();g.moveTo(P.l,y);g.lineTo(P.l+pw,y);g.stroke();
@@ -645,6 +754,10 @@ function drawChart(cv,o){
     p.pts.forEach(([t,v],i)=>i?g.lineTo(X(t),Y(v)):g.moveTo(X(t),Y(v)));g.stroke();g.globalAlpha=1;g.setLineDash([]);
     if(p.dots){g.fillStyle=p.color;for(const[t,v]of p.pts)g.fillRect(X(t)-5,Y(v)-5,10,10)}
   }
+  for(const m of o.marks||[]){
+    const x=X(m.t),y=Y(m.v);g.fillStyle=m.color||css.yel;g.fillRect(x-1,y-22,3,22);
+    g.font=`700 13px Consolas,"DejaVu Sans Mono",monospace`;g.textAlign='left';g.textBaseline='bottom';g.fillText(m.text,x+5,y-6);
+  }
   if(o.now!=null){const x=Math.round(X(o.now))+.5;g.strokeStyle=css.amber;g.globalAlpha=.6;g.setLineDash([3,4]);g.beginPath();g.moveTo(x,P.t);g.lineTo(x,P.t+ph);g.stroke();g.setLineDash([]);g.globalAlpha=1}
   if(o.marker){const x=X(o.marker.t),y=Y(o.marker.v);g.fillStyle=o.marker.color;g.fillRect(x-6,y-6,12,12);g.strokeStyle='#000';g.lineWidth=2;g.strokeRect(x-6,y-6,12,12)}
   g.restore();
@@ -663,30 +776,110 @@ function drawChart(cv,o){
 function drawMain(){
   let xMin,xMax=simT;
   if(S.win==='all')xMin=hist.t[0];
-  else if(S.win==='run'&&run.preset&&run.status!=='idle'){xMin=run.startT;xMax=Math.max(simT,simT-run.elapsed+durE(run.preset.exp))}
+  else if(S.win==='run'&&run.preset&&run.status!=='idle'){xMin=run.startT;xMax=Math.max(simT,simT+remainInfo().sec)}
   else xMin=simT-(S.win==='run'?3600:S.win);
   if(S.win!=='run')xMax=simT+(simT-xMin)*.01;
+  const z=Z.main;if(z.tz){xMin=z.x0;xMax=z.x1}   // operator has zoomed/panned: stop following live
+  $('#liveBtn').style.display=zoomed(z)?'':'none';
   const series=[];
   S.ch.forEach((c,i)=>{if(c.enabled&&c.visible)series.push({t:hist.t,v:hist.tc[i],f:r=>corr(i,r),color:c.color,width:2,tag:true})});
   if(S.showSP)series.push({t:hist.t,v:hist.sp,color:css.sp,width:2,dash:[8,6]});
   if(S.showPV)series.push({t:hist.t,v:hist.pv,color:css.pv,width:3,tag:true});
   const paths=[];
   if(runActive()&&S.showSP){
-    const pts0=run.preset.exp,o=simT-run.elapsed,pts=pts0.filter(p=>p[0]>run.elapsed).map(p=>[o+p[0],p[1]]);
-    pts.unshift([simT,interp(pts0,run.elapsed)]);
-    paths.push({pts,color:css.sp,width:2,dash:[2,6],alpha:.85});
+    // projected setpoint staircase from now, assuming every future step arrives instantly
+    const x=run.preset.exp,i=run.stepIdx,q=x[i],rest=q.dur-(run.phase==='waiting'?0:run.stepElapsed);
+    paths.push({pts:[[simT,q.temp],[simT+rest,q.temp],...stairs(x.slice(i+1),simT+rest)],color:css.sp,width:2,dash:[2,6],alpha:.85});
   }
-  drawChart($('#mainChart'),{right:true,xMin,xMax,series,paths,now:runActive()?simT:null,xTicks:clockTicks});
+  drawChart($('#mainChart'),{right:true,xMin,xMax,series,paths,now:runActive()?simT:null,xTicks:clockTicks,yRange:z.yz?[z.y0,z.y1]:null});
+}
+function mainBounds(){
+  const hi=simT+(run.preset&&runActive()?remainInfo().sec:0)+60;
+  return[Math.min(hist.t.length?hist.t[0]:simT,simT-600),hi];
 }
 function drawMini(){
-  const cv=$('#miniChart');$('#miniEmpty').style.display=run.preset?'none':'grid';
-  if(!run.preset){cv.getContext('2d').clearRect(0,0,cv.width,cv.height);return}
-  const pts=run.preset.exp,e=run.elapsed,done=pts.filter(p=>p[0]<e);done.push([e,interp(pts,e)]);
-  const on=run.status!=='idle';
-  drawChart(cv,{compact:true,right:true,xMin:0,xMax:durE(pts),series:[],minSpan:10,xTicks:elapsedTicks,bands:loopBands(run.preset),
+  if(!run.preset)return;
+  const x=run.preset.exp,pts=stairs(x),e=schedPos(),on=run.status!=='idle',cur=x[Math.min(run.stepIdx,x.length-1)];
+  const done=[];if(on){for(const p of pts){if(p[0]<=e)done.push(p);else break}done.push([e,cur.temp])}
+  const waiting=run.phase==='waiting'&&runActive();
+  drawChart($('#miniChart'),{compact:true,right:true,xMin:0,xMax:schedTotal(x),series:[],minSpan:10,xTicks:elapsedTicks,bands:loopBands(x),
     paths:[{pts,color:css.amber,width:2,dash:[5,5],alpha:.7},...(on?[{pts:done,color:css.up,width:3}]:[])],
-    marker:on?{t:e,v:interp(pts,e),color:css.up}:null});
+    marker:on?{t:e,v:cur.temp,color:waiting?css.yel:css.up}:null});
 }
+
+/* ---------- touch pan & zoom on charts ----------
+   Two-finger pinch: the axis is chosen at the start from the fingers' orientation (side by side = time,
+   one above the other = temperature). One-finger drag pans. Double-tap resets. Mouse wheel zooms time,
+   Shift+wheel zooms temperature (for laptops). While time is zoomed the main chart stops following live. */
+const Z={main:{tz:false,x0:0,x1:0,yz:false,y0:0,y1:0},prev:{tz:false,x0:0,x1:0,yz:false,y0:0,y1:0}};
+const zoomed=z=>z.tz||z.yz;
+const zoomReset=z=>{z.tz=z.yz=false};
+const MIN_X_SPAN=60,MIN_Y_SPAN=0.5,MAX_Y_SPAN=500;
+function attachZoom(cv,z,{xBounds,redraw}){
+  const pts=new Map();let g=null,lastTap=null;
+  const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.clientWidth/r.width,y:(e.clientY-r.top)*cv.clientHeight/r.height}};
+  const clampX=(a,b)=>{
+    const[lo,hi]=xBounds(),s=Math.min(Math.max(b-a,MIN_X_SPAN),Math.max(MIN_X_SPAN,hi-lo));
+    a=Math.max(lo,Math.min(a,hi-s));return[a,a+s];
+  };
+  const clampY=(a,b)=>{const s=Math.min(Math.max(b-a,MIN_Y_SPAN),MAX_Y_SPAN),m=(a+b)/2;return[m-s/2,m+s/2]};
+  const setX=(a,b)=>{[z.x0,z.x1]=clampX(a,b);z.tz=true};
+  const setY=(a,b)=>{[z.y0,z.y1]=clampY(a,b);z.yz=true};
+  function begin(){
+    const L=cv._lay,p=[...pts.values()];if(!L||!p.length){g=null;return}
+    const base={L,x0:L.xMin,x1:L.xMax,y0:L.lo,y1:L.hi};
+    if(p.length===1){g={mode:'pan',start:p[0],moved:false,t:performance.now(),...base};return}
+    const[a,b]=p,dx=Math.abs(a.x-b.x),dy=Math.abs(a.y-b.y),axis=dx>=dy?'x':'y';
+    g={mode:'pinch',axis,d0:Math.max(30,axis==='x'?dx:dy),mid0:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},moved:true,...base};
+  }
+  function move(){
+    if(!g)return;const L=g.L,p=[...pts.values()];
+    if(g.mode==='pan'){
+      const dx=p[0].x-g.start.x,dy=p[0].y-g.start.y;
+      if(!g.moved&&Math.hypot(dx,dy)<10)return;g.moved=true;
+      const sx=dx/L.pw*(g.x1-g.x0);setX(g.x0-sx,g.x1-sx);
+      if(z.yz){const sy=dy/L.ph*(g.y1-g.y0);setY(g.y0+sy,g.y1+sy)}
+    }else if(p.length>=2){
+      const[a,b]=p,mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+      const k=g.d0/Math.max(30,g.axis==='x'?Math.abs(a.x-b.x):Math.abs(a.y-b.y));
+      if(g.axis==='x'){
+        // keep the time under the fingers' starting midpoint under their current midpoint
+        const anchor=g.x0+(g.mid0.x-L.P.l)/L.pw*(g.x1-g.x0),s=(g.x1-g.x0)*k,f=(mid.x-L.P.l)/L.pw;
+        setX(anchor-f*s,anchor-f*s+s);
+      }else{
+        const anchor=g.y1-(g.mid0.y-L.P.t)/L.ph*(g.y1-g.y0),s=(g.y1-g.y0)*k,f=(mid.y-L.P.t)/L.ph;
+        setY(anchor-(1-f)*s,anchor+f*s);
+      }
+    }
+    redraw();
+  }
+  cv.addEventListener('pointerdown',e=>{
+    try{cv.setPointerCapture(e.pointerId)}catch(_){}
+    pts.set(e.pointerId,pos(e));if(pts.size<=2)begin();
+  });
+  cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,pos(e));move()});
+  const up=e=>{
+    if(!pts.has(e.pointerId))return;
+    const p=pts.get(e.pointerId),tap=g&&g.mode==='pan'&&!g.moved&&performance.now()-g.t<300;
+    pts.delete(e.pointerId);
+    if(tap){
+      const now=performance.now();
+      if(lastTap&&now-lastTap.t<400&&Math.hypot(p.x-lastTap.x,p.y-lastTap.y)<40){zoomReset(z);lastTap=null;redraw()}
+      else lastTap={t:now,x:p.x,y:p.y};
+    }
+    if(pts.size)begin();else g=null;  // one finger left after a pinch: continue as a pan from here
+  };
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  cv.addEventListener('wheel',e=>{
+    e.preventDefault();const L=cv._lay;if(!L)return;
+    const p=pos(e),k=(e.deltaY||e.deltaX)>0?1.25:0.8;
+    if(e.shiftKey){const f=(p.y-L.P.t)/L.ph,a=L.hi-f*(L.hi-L.lo),s=(L.hi-L.lo)*k;setY(a-(1-f)*s,a+f*s)}
+    else{const f=(p.x-L.P.l)/L.pw,a=L.xMin+f*(L.xMax-L.xMin),s=(L.xMax-L.xMin)*k;setX(a-f*s,a-f*s+s)}
+    redraw();
+  },{passive:false});
+}
+attachZoom($('#mainChart'),Z.main,{xBounds:mainBounds,redraw:drawMain});
+attachZoom($('#prevChart'),Z.prev,{xBounds:()=>[0,E&&E.steps.length?schedTotal(expandSteps(E))||H:H],redraw:drawPreview});
 
 /* ---------- run view DOM ---------- */
 const tileEls=[];
@@ -705,11 +898,12 @@ let ctlKey='';
 function renderCtl(){
   const key=run.status+'|'+!!run.preset+'|'+commLost();if(key===ctlKey)return;ctlKey=key;
   const c=$('#ctl'),L=commLost();
-  if(run.status==='running')c.innerHTML=`<button class="key yel" id="bPause">${ICON.pause}PAUSE</button><button class="key red" id="bStop">${ICON.stop}STOP</button>`;
+  if(!run.preset)c.innerHTML='';
+  else if(run.status==='running')c.innerHTML=`<button class="key yel" id="bPause">${ICON.pause}PAUSE</button><button class="key red" id="bStop">${ICON.stop}STOP</button>`;
   else if(run.status==='paused'||run.status==='fault')c.innerHTML=`<button class="key go" id="bResume" ${L?'disabled':''}>${ICON.play}RESUME</button><button class="key red" id="bStop">${ICON.stop}STOP</button>`;
-  else c.innerHTML=`<button class="key go" id="bStart" ${run.preset&&!L?'':'disabled'}>${ICON.play}${run.status==='complete'?'RUN AGAIN':'START PROFILE'}</button>`;
+  else c.innerHTML=`<button class="key go" id="bStart" ${L?'disabled':''}>${ICON.play}${run.status==='complete'?'RUN AGAIN':'START PROFILE'}</button><button class="key" id="bUnload" style="flex:none;width:150px">UNLOAD</button>`;
   const on=(id,f)=>{const e=document.getElementById(id);if(e)e.onclick=f};
-  on('bStart',startRun);on('bPause',pauseRun);on('bResume',resumeRun);on('bStop',stopRun);
+  on('bStart',startRun);on('bPause',pauseRun);on('bResume',resumeRun);on('bStop',stopRun);on('bUnload',unloadRun);
 }
 function renderBanner(){
   const b=$('#banner'),t=$('#banTxt'),ack=$('#banAck');let show=true;
@@ -723,18 +917,25 @@ function renderBanner(){
     t.textContent=`▲ F4 COMMUNICATION RESTORED${run.status==='fault'?` · PROFILE HALTED AT ${fmtHMS(run.elapsed)} · RESUME OR STOP`:''}`;
   }else if(AL.f4.active&&!AL.f4.acked){
     t.textContent=`■ F4 ALARM · ${AL.f4.text}`;
+  }else if(run.preset&&run.arriveLate&&!run.arriveAcked){
+    b.classList.add('warn');
+    t.textContent=`▲ STEP ${run.stepIdx+1} HAS NOT REACHED ${fmtT(run.preset.exp[run.stepIdx].temp)} °C AFTER ${Math.floor(run.waitElapsed/M)} MIN · STILL WAITING`;
   }else show=false;
   b.classList.toggle('on',show);
 }
-$('#banAck').onclick=()=>{if(LIVE){api('ack');return}if(AL.comm==='restored')AL.comm='ok';else if(AL.f4.active)AL.f4.acked=true;refreshAll();requestAnimationFrame(fit)};
+$('#banAck').onclick=()=>{
+  if(LIVE){api('ack');return}
+  if(AL.comm==='restored')AL.comm='ok';else if(AL.f4.active&&!AL.f4.acked)AL.f4.acked=true;else run.arriveAcked=true;
+  refreshAll();requestAnimationFrame(fit);
+};
 let bannerShown=false;
 function updateLive(){
   const d=new Date(T0+simT*1000);
   $('#clock').textContent=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
   $('#date').textContent=pad(d.getDate())+' '+MON[d.getMonth()]+' '+String(d.getFullYear()).slice(2);
   const L=commLost();
-  const mode=L&&!runActive()?'FAULT':run.status.toUpperCase();
-  const me=$('#stMode');me.textContent=mode;me.className='v '+({RUNNING:'ok',PAUSED:'warn',FAULT:'bad',COMPLETE:'blue'}[mode]||'');
+  const mode=L&&!runActive()?'FAULT':!run.preset?'MANUAL':run.status==='idle'?'READY':run.status.toUpperCase();
+  const me=$('#stMode');me.textContent=mode;me.className='v '+({READY:'blue',RUNNING:'ok',PAUSED:'warn',FAULT:'bad',COMPLETE:'blue'}[mode]||'');
   const f4=$('#stF4');
   if(L){f4.textContent='NO COMM';f4.className='v bad'}else if(!sim.commOk){f4.textContent='RETRY';f4.className='v warn'}
   else if(AL.f4.active){f4.textContent='ALARM';f4.className='v bad'}else{f4.textContent='OK';f4.className='v ok'}
@@ -746,44 +947,80 @@ function updateLive(){
   if(S.view==='system')updateLink();
   const pv=$('#pv');pv.textContent=sim.commOk?fmtT(last(hist.pv)):fmtT(lastGood(hist.pv));pv.classList.toggle('stale',!sim.commOk);
   $('#sp').innerHTML=fmtT(cham.sp)+' <span class="amb">°C</span>';
-  const r=rateOf(hist.pv);$('#rate').innerHTML=`<span class="${rateCls(r)}">${fmtRate(r)}</span> <span class="amb">°C/MIN</span>`;
+  const r=rateOf(hist.pv),rs=trend('pv',r);$('#rate').innerHTML=`<span class="${trendCls(rs)}">${fmtTrend(r,rs)}</span> <span class="amb">°C/MIN</span>`;
   const al=$('#f4al');al.textContent=L?'UNKNOWN':AL.f4.active?AL.f4.text.split(' · ')[0]:'NONE';al.className=L?'mut':AL.f4.active?'down':'up';
-  const sb=$('#btnSetSP');sb.disabled=runActive()||L;sb.textContent=L?'F4 NOT RESPONDING':runActive()?'PROFILE CONTROLS SETPOINT':'SET TEMPERATURE';
+  updatePanes(L);
+  const ab=$('#btnAmb');ab.disabled=L||runActive();$('#ambV').textContent=fmtT(S.set.ambient)+' °C';
+  ab.title=L?'F4 not responding':runActive()?'A running profile controls the setpoint':'';
   S.ch.forEach((c,i)=>{const t=tileEls[i];if(!t)return;
     if(!c.enabled){t.v.textContent='OFF';t.r.textContent='DISABLED';return}
-    t.v.textContent=fmtT(corr(i,last(hist.tc[i])));const rr=rateOf(hist.tc[i]);t.r.innerHTML=`<span class="${c.visible?rateCls(rr):''}">${fmtRate(rr)} °C/MIN</span>`});
-  const pk=$('#btnPick');pk.disabled=runActive();
-  $('#runName').textContent=run.preset?run.preset.name:'No profile selected';
-  if(!pk.querySelector('svg'))pk.insertAdjacentHTML('beforeend',ICON.chev);
-  $('#runState').textContent=run.preset?run.status.toUpperCase():'';
-  if(run.preset){
-    const D=durE(run.preset.exp),e=run.elapsed,cyc=cycleOf(run.preset,e);
-    $('#progBar').style.width=(run.status==='idle'?0:100*e/D)+'%';
-    $('#progBar').style.background=run.status==='paused'?css.yel:run.status==='fault'?css.down:run.status==='complete'?css.blue:css.up;
-    $('#stE').textContent=fmtHMS(e);$('#stR').textContent=fmtHMS(D-e);
-    $('#stXl').textContent=cyc?'Cycle':'Total';$('#stX').textContent=cyc||fmtHMS(D);
-  }else{$('#progBar').style.width='0';['#stE','#stR','#stX'].forEach(s=>$(s).textContent='--')}
+    t.v.textContent=fmtT(corr(i,last(hist.tc[i])));const rr=rateOf(hist.tc[i]);t.r.textContent=`${fmtTrend(rr,trend('tc'+i,rr))} °C/MIN`});
   renderCtl();
   const rb=$('#winSeg [data-w="run"]');rb.disabled=!(run.preset&&run.status!=='idle');
   if(rb.disabled&&S.win==='run'){S.win=3600;syncWinSeg()}
   if(S.view==='cal')updateCal();
 }
+/* lower right panel: manual setpoint pane when no profile is loaded, profile pane when one is */
+let paneShown=null;
+function updatePanes(L){
+  const hasP=!!run.preset;
+  if(paneShown!==hasP){
+    paneShown=hasP;
+    $('#manualPane').style.display=hasP?'none':'';$('#profilePane').style.display=hasP?'':'none';$('#spRow').style.display=hasP?'':'none';
+    requestAnimationFrame(drawVisible);
+  }
+  if(!hasP){
+    $('#mSp').textContent=fmtT(cham.sp);
+    const pv=sim.commOk?last(hist.pv):NaN,d=pv-cham.sp,near=Math.abs(d)<=S.set.arriveBand;
+    $('#mDiff').innerHTML=isFinite(d)?`<span class="${near?'up':'amb'}">${d>0?'+':''}${fmtT(d)}</span> <span class="amb">°C</span>`:'<span class="mut">--</span>';
+    $('#mStat').innerHTML=L?'<span class="down">F4 NOT RESPONDING</span>':!isFinite(d)?'<span class="mut">--</span>'
+      :near?'<span class="up">AT SETPOINT</span>':d<0?'<span class="amb">HEATING TO SETPOINT</span>':'<span style="color:#5c9dff">COOLING TO SETPOINT</span>';
+    const sb=$('#btnSetSP');sb.disabled=L;sb.textContent=L?'F4 NOT RESPONDING':'SET TEMPERATURE';
+    return;
+  }
+  const pk=$('#btnPick');pk.disabled=runActive();
+  $('#runName').textContent=run.preset.name;
+  if(!pk.querySelector('svg'))pk.insertAdjacentHTML('beforeend',ICON.chev);
+  $('#runState').textContent=run.status==='idle'?'LOADED · READY':run.status.toUpperCase();
+  $('#stepLine').innerHTML=stepLine();
+  const D=schedTotal(run.preset.exp),e=schedPos(),rem=remainInfo(),cyc=cycleOf(),anyWait=run.preset.exp.some(q=>q.wait);
+  $('#progBar').style.width=(D?100*e/D:0)+'%';
+  $('#progBar').style.background=run.status==='paused'?css.yel:run.status==='fault'?css.down:run.status==='complete'?css.blue:css.up;
+  $('#stE').textContent=fmtHMS(run.elapsed);
+  $('#stR').textContent=(rem.atLeast?'≥':'')+fmtHMS(rem.sec);
+  $('#stXl').textContent=cyc?'Cycle':'Total';$('#stX').textContent=cyc||fmtHMS(D)+(anyWait?'+':'');
+}
+function pickProfile(){
+  if(!S.presets.length){toast('NO PROFILES · CREATE ONE ON THE PROFILES TAB');return}
+  openChoice({title:'Load profile',value:run.preset&&run.preset.id,
+    options:S.presets.map((p,i)=>({label:p.name,value:p.id,n:i+1,sub:presetSub(p)})),
+    onPick:id=>selectRunPreset(S.presets.find(p=>p.id===id))});
+}
 function syncWinSeg(){$$('#winSeg button').forEach(b=>b.classList.toggle('on',String(S.win)===b.dataset.w))}
-$$('#winSeg button').forEach(b=>b.onclick=()=>{S.win=b.dataset.w==='all'||b.dataset.w==='run'?b.dataset.w:+b.dataset.w;syncWinSeg();drawMain()});
+$$('#winSeg button').forEach(b=>b.onclick=()=>{S.win=b.dataset.w==='all'||b.dataset.w==='run'?b.dataset.w:+b.dataset.w;zoomReset(Z.main);syncWinSeg();drawMain()});
+$('#liveBtn').onclick=()=>{zoomReset(Z.main);drawMain()};
 $('#tgPV').onclick=e=>{S.showPV=!S.showPV;e.currentTarget.classList.toggle('on',S.showPV);drawMain()};
 $('#tgSP').onclick=e=>{S.showSP=!S.showSP;e.currentTarget.classList.toggle('on',S.showSP);drawMain()};
 $('#showAll').onclick=()=>{S.ch.forEach(c=>{if(c.enabled)c.visible=true});save();renderTiles();drawMain()};
 $('#hideAll').onclick=()=>{S.ch.forEach(c=>c.visible=false);save();renderTiles();drawMain()};
-$('#btnSetSP').onclick=()=>openKeypad({title:'Chamber setpoint',hint:`Sent to Watlow F4 · limits ${fmtT(S.set.minSP)} to ${fmtT(S.set.maxSP)} °C`,unit:'°C',value:cham.sp.toFixed(1),min:S.set.minSP,max:S.set.maxSP,
-  onOK:v=>{if(LIVE){api('setpoint',{value:v});toast(`SETPOINT ${fmtT(v)} °C SENT`);return}cham.sp=v;toast(`SETPOINT ${fmtT(v)} °C SENT`);refreshAll()}});
-$('#btnPick').onclick=()=>openChoice({title:'Select profile',value:run.preset&&run.preset.id,
-  options:S.presets.map((p,i)=>({label:p.name,value:p.id,n:i+1,sub:presetSub(p)})),
-  onPick:id=>selectRunPreset(S.presets.find(p=>p.id===id))});
+async function sendSetpoint(v){
+  if(LIVE){const j=await api('setpoint',{value:v});if(j&&j.ok)toast(`SETPOINT ${fmtT(v)} °C SENT`);return}
+  cham.sp=v;toast(`SETPOINT ${fmtT(v)} °C SENT`);refreshAll();
+}
+$('#btnSetSP').onclick=()=>openKeypad({title:'Chamber setpoint',hint:`Sent to Watlow F4 · limits ${fmtT(S.set.minSP)} to ${fmtT(S.set.maxSP)} °C`,unit:'°C',value:cham.sp.toFixed(1),min:S.set.minSP,max:S.set.maxSP,onOK:sendSetpoint});
+$('#btnAmb').onclick=()=>{
+  const a=S.set.ambient;
+  openConfirm({title:'Go to ambient',ok:`SET ${fmtT(a)} °C`,
+    msg:`Set the chamber setpoint to the ambient value, <b>${fmtT(a)} °C</b>?${run.preset?' The loaded profile stays loaded but will not run.':''}<br><span class="mut" style="font-size:15px">Change the ambient value on the SYSTEM tab.</span>`,
+    onOK:()=>sendSetpoint(a)});
+};
+$('#btnPick').onclick=pickProfile;
+$('#btnLoad').onclick=pickProfile;
 
 /* ---------- profiles view ---------- */
 let E=null;
-const presetSub=p=>{const x=expand(p),v=x.map(q=>q[1]),r=p.repeat;
-  return`${fmtHM(durE(x))} H · ${fmtT(Math.min(...v))} → ${fmtT(Math.max(...v))} °C${r&&r.on?` · ×${r.count} CYCLES`:''}`};
+const presetSub=p=>{const x=expandSteps(p),v=x.map(q=>q.temp),r=p.repeat,n=p.steps.length;
+  return`${fmtHM(schedTotal(x))} H${x.some(q=>q.wait)?'+':''} · ${n} STEP${n>1?'S':''} · ${fmtT(Math.min(...v))} → ${fmtT(Math.max(...v))} °C${r&&r.on?` · ×${r.count} CYCLES`:''}`};
 function renderPresets(){
   $('#presetCount').textContent=`${S.presets.length} saved`;
   $('#presetList').innerHTML=S.presets.map((p,i)=>`<button class="item ${E&&E.id===p.id?'on':''}" data-id="${p.id}"><b><span class="n">${i+1})</span>${esc(p.name)}</b><span>${presetSub(p)}</span></button>`).join('')||'<div class="note" style="padding:16px">No presets yet</div>';
@@ -791,58 +1028,48 @@ function renderPresets(){
 }
 function guardDirty(fn){if(E&&E.dirty)openConfirm({title:'Discard changes',msg:`“${esc(E.name)}” has unsaved changes.`,ok:'DISCARD',danger:true,onOK:fn});else fn()}
 function editPreset(p){
-  E=p?{id:p.id,name:p.name,points:clone(p.points),repeat:clone(p.repeat||{on:false,from:2,to:p.points.length,count:2}),dirty:false}
-     :{id:null,name:'New profile',points:[[0,25],[30*M,25]],repeat:{on:false,from:1,to:2,count:2},dirty:true};
+  E=p?{id:p.id,name:p.name,steps:clone(p.steps),repeat:clone(p.repeat||{on:false,from:1,to:p.steps.length,count:2}),dirty:false}
+     :{id:null,name:'New profile',steps:[{dur:30*M,temp:25,wait:false}],repeat:{on:false,from:1,to:1,count:2},dirty:true};
+  zoomReset(Z.prev);
   renderProfiles();
 }
 function validate(p){
-  const pts=p.points,errs=[],warns=[],r=p.repeat;
-  if(pts.length<2)errs.push({msg:'A profile needs at least 2 points'});
-  pts.forEach(([t,v],i)=>{
-    if(v<S.set.minSP||v>S.set.maxSP)errs.push({row:i,f:'v',msg:`Point ${i+1}: ${fmtT(v)} °C is outside the ${fmtT(S.set.minSP)} to ${fmtT(S.set.maxSP)} °C limit`});
-    if(i&&t<=pts[i-1][0])errs.push({row:i,f:'t',msg:`Point ${i+1}: time must be later than point ${i}`});
+  const st=p.steps,errs=[],warns=[],r=p.repeat;
+  if(!st.length)errs.push({msg:'A profile needs at least 1 step'});
+  st.forEach((q,i)=>{
+    if(q.temp<S.set.minSP||q.temp>S.set.maxSP)errs.push({row:i,f:'v',msg:`Step ${i+1}: ${fmtT(q.temp)} °C is outside the ${fmtT(S.set.minSP)} to ${fmtT(S.set.maxSP)} °C limit`});
+    if(!(q.dur>=M))errs.push({row:i,f:'t',msg:`Step ${i+1}: must last at least 1 minute`});
   });
-  if(r&&r.on){
-    if(r.from<1||r.to>pts.length||r.from>=r.to)errs.push({rep:true,msg:`Repeat range ${r.from}–${r.to} is invalid (need 1 ≤ from < to ≤ ${pts.length})`});
-    else if(pts[r.from-1][1]!==pts[r.to-1][1])warns.push({msg:`Loop start (pt ${r.from}) and end (pt ${r.to}) temperatures differ; repeats start from ${fmtT(pts[r.to-1][1])} °C`});
-  }
-  if(!errs.length){
-    const x=expand(p);let worst=0;
-    for(let i=1;i<x.length;i++){const q=Math.abs(x[i][1]-x[i-1][1])/((x[i][0]-x[i-1][0])/60);if(q>worst)worst=q}
-    if(worst>S.set.maxRamp)warns.push({msg:`Steepest ramp ${worst.toFixed(1)} °C/min exceeds the ${S.set.maxRamp} °C/min warning limit`});
-  }
+  if(r&&r.on&&(r.from<1||r.to>st.length||r.from>r.to))errs.push({rep:true,msg:`Repeat range ${r.from}–${r.to} is invalid (need 1 ≤ from ≤ to ≤ ${st.length})`});
+  if(!errs.length&&st.some(q=>q.wait))warns.push({cls:'okm',msg:`WAIT steps start timing once the chamber is within ±${fmtT(S.set.arriveBand)} °C, so the total time is a minimum`});
   return{errs,warns};
 }
-function rampOf(pts,i){if(!i)return null;const dt=(pts[i][0]-pts[i-1][0])/60;return dt>0?(pts[i][1]-pts[i-1][1])/dt:null}
 function renderProfiles(){renderPresets();renderEditor();renderPreview()}
 function renderEditor(){
   $('#pName').innerHTML=`<span>${esc(E.name)}</span>${ICON.pencil}`;
   $('#pDirty').textContent=E.dirty?'■ UNSAVED':'';
   const{errs}=validate(E),bad=(i,f)=>errs.some(e=>e.row===i&&e.f===f),r=E.repeat;
   const inLoop=i=>r.on&&i>=r.from-1&&i<=r.to-1;
-  $('#ptsWrap').innerHTML=`<table class="pts"><thead><tr><th style="text-align:center">#</th><th>Time</th><th>Temp</th><th>Ramp</th><th></th></tr></thead><tbody>${
-    E.points.map(([t,v],i)=>{const rr=rampOf(E.points,i);
-      return`<tr class="${inLoop(i)?'loop':''}"><td class="idx">${inLoop(i)&&i===r.from-1?'↻':''}${i+1}</td>
-      <td><button class="cell ${bad(i,'t')?'bad':''}" data-act="t" data-i="${i}" ${i===0?'disabled':''}>${fmtHM(t)}${i?ICON.pencil:''}</button></td>
-      <td><button class="cell ${bad(i,'v')?'bad':''}" data-act="v" data-i="${i}">${fmtT(v)} °C${ICON.pencil}</button></td>
-      <td class="ramp ${rr!=null&&Math.abs(rr)>S.set.maxRamp?'hot':''}">${rr==null?'—':fmtRate(rr)+'/min'}</td>
-      <td style="width:60px"><button class="x" data-act="del" data-i="${i}" ${E.points.length<=2?'disabled':''}>${ICON.x}</button></td></tr>`}).join('')}</tbody></table>`;
+  $('#ptsWrap').innerHTML=`<table class="pts"><thead><tr><th style="text-align:center">#</th><th>Hold for</th><th>Temperature</th><th>Wait to arrive</th><th></th></tr></thead><tbody>${
+    E.steps.map((q,i)=>`<tr class="${inLoop(i)?'loop':''}"><td class="idx">${inLoop(i)&&i===r.from-1?'↻':''}${i+1}</td>
+      <td><button class="cell ${bad(i,'t')?'bad':''}" data-act="t" data-i="${i}">${fmtDur(q.dur)}${ICON.pencil}</button></td>
+      <td><button class="cell ${bad(i,'v')?'bad':''}" data-act="v" data-i="${i}">${fmtT(q.temp)} °C${ICON.pencil}</button></td>
+      <td style="width:150px"><button class="toggle ${q.wait?'on':''}" data-act="w" data-i="${i}">${q.wait?'ON':'OFF'}</button></td>
+      <td style="width:60px"><button class="x" data-act="del" data-i="${i}" ${E.steps.length<=1?'disabled':''}>${ICON.x}</button></td></tr>`).join('')}</tbody></table>`;
   const repBad=errs.some(e=>e.rep);
   $('#repBox').innerHTML=`<span class="lbl">Repeat</span><button class="toggle ${r.on?'on':''}" data-act="rep-on">${r.on?'ON':'OFF'}</button>
-    <span class="m">PTS</span><button class="vbtn ${repBad?'bad':''}" data-act="rep-from" ${r.on?'':'disabled'}>${r.from}</button>
+    <span class="m">STEPS</span><button class="vbtn ${repBad?'bad':''}" data-act="rep-from" ${r.on?'':'disabled'}>${r.from}</button>
     <span class="m">TO</span><button class="vbtn" data-act="rep-to" ${r.on?'':'disabled'}>${r.to}</button>
     <span class="m">×</span><button class="vbtn" data-act="rep-n" ${r.on?'':'disabled'}>${r.count}</button><span class="m">TIMES</span>`;
-  $('#pAdd').innerHTML=`${ICON.plus}ADD POINT`;
+  $('#pAdd').innerHTML=`${ICON.plus}ADD STEP`;
 }
 function renderPreview(){
-  const{errs,warns}=validate(E),x=expand(E),v=x.map(p=>p[1]);
-  let steep=0;for(let i=1;i<x.length;i++){const q=rampOf(x,i);if(q!=null&&Math.abs(q)>Math.abs(steep))steep=q}
-  const D=Math.max(...x.map(p=>p[0]));
-  $('#pStats').innerHTML=[['Duration',fmtHM(D)+' H'],['Min',fmtT(Math.min(...v))+' °C'],['Max',fmtT(Math.max(...v))+' °C'],['Steepest',fmtRate(steep)+'/M']]
+  const{errs,warns}=validate(E),x=expandSteps(E),v=x.map(q=>q.temp),w=x.some(q=>q.wait);
+  $('#pStats').innerHTML=[[w?'Duration +waits':'Duration',fmtHM(schedTotal(x))+' H'],['Min',fmtT(Math.min(...v))+' °C'],['Max',fmtT(Math.max(...v))+' °C'],['Steps',String(x.length)]]
     .map(([k,t])=>`<div><div class="lbl">${k}</div><div class="v">${t}</div></div>`).join('');
-  const all=[...errs.map(e=>['err',e.msg]),...warns.map(w=>['wrn',w.msg])];
-  $('#pMsgs').innerHTML=all.length?all.slice(0,3).map(([c,m])=>`<div class="msg ${c}">${m}</div>`).join('')+(all.length>3?`<div class="msg ${all[3][0]}">…and ${all.length-3} more</div>`:''):'<div class="msg okm">Profile valid</div>';
-  $('#prevNote').textContent=E.repeat.on?`${x.length} points after ${E.repeat.count}× repeat`:`${x.length} points`;
+  const all=[...errs.map(e=>['err',e.msg]),...warns.map(w=>[w.cls||'wrn',w.msg])];
+  $('#pMsgs').innerHTML=(errs.length?'':'<div class="msg okm">Profile valid</div>')+all.slice(0,3).map(([c,m])=>`<div class="msg ${c}">${m}</div>`).join('')+(all.length>3?`<div class="msg ${all[3][0]}">…and ${all.length-3} more</div>`:'');
+  $('#prevNote').textContent=E.repeat.on?`${x.length} steps after ${E.repeat.count}× repeat`:`${x.length} step${x.length===1?'':'s'}`;
   $('#pRevert').disabled=!E.dirty||!E.id;
   $('#pSave').disabled=!E.dirty||errs.length>0;
   $('#pSaveNew').disabled=errs.length>0;
@@ -850,28 +1077,35 @@ function renderPreview(){
   drawPreview();
 }
 function drawPreview(){
-  if(!E)return;const x=expand(E),D=Math.max(...x.map(p=>p[0]))||H;
-  drawChart($('#prevChart'),{right:true,xMin:0,xMax:D,series:[],minSpan:10,xTicks:elapsedTicks,bands:loopBands(E),
-    paths:[{pts:x,color:css.amber,width:3,dots:x.length<=40}]});
+  if(!E||!E.steps.length)return;
+  const x=expandSteps(E),D=schedTotal(x)||H,z=Z.prev;
+  if(z.tz&&z.x1>D+1)zoomReset(z);   // profile got shorter than the zoomed window
+  const marks=[];let t=0;for(const q of x){if(q.wait)marks.push({t,v:q.temp,text:'WAIT'});t+=q.dur}
+  drawChart($('#prevChart'),{right:true,xMin:z.tz?z.x0:0,xMax:z.tz?z.x1:D,series:[],minSpan:10,xTicks:elapsedTicks,bands:loopBands(x),
+    paths:[{pts:stairs(x),color:css.amber,width:3}],marks,yRange:z.yz?[z.y0,z.y1]:null});
+  $('#prevReset').style.display=zoomed(z)?'':'none';
 }
+$('#prevReset').onclick=()=>{zoomReset(Z.prev);drawPreview()};
 const markDirty=()=>{E.dirty=true;renderEditor();renderPreview()};
 $('#ptsWrap').onclick=e=>{
   const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const i=+b.dataset.i;
-  if(b.dataset.act==='t')openKeypad({title:`Point ${i+1} · time`,hint:'Time from profile start · h:mm, or minutes',mode:'time',value:fmtHM(E.points[i][0]),min:60,max:999*H,onOK:v=>{E.points[i][0]=v;markDirty()}});
-  if(b.dataset.act==='v')openKeypad({title:`Point ${i+1} · temperature`,hint:`${fmtT(S.set.minSP)} to ${fmtT(S.set.maxSP)} °C`,unit:'°C',value:E.points[i][1].toFixed(1),min:S.set.minSP,max:S.set.maxSP,onOK:v=>{E.points[i][1]=v;markDirty()}});
-  if(b.dataset.act==='del'){E.points.splice(i,1);const r=E.repeat;if(r.to>E.points.length)r.to=E.points.length;if(r.from>=r.to)r.from=Math.max(1,r.to-1);markDirty()}
+  const q=E.steps[i];
+  if(b.dataset.act==='t')openKeypad({title:`Step ${i+1} · hold for`,hint:'How long to hold this temperature · minutes, or h:mm',mode:'time',value:fmtHM(q.dur),min:M,max:999*H,onOK:v=>{q.dur=v;markDirty()}});
+  if(b.dataset.act==='v')openKeypad({title:`Step ${i+1} · temperature`,hint:`${fmtT(S.set.minSP)} to ${fmtT(S.set.maxSP)} °C`,unit:'°C',value:q.temp.toFixed(1),min:S.set.minSP,max:S.set.maxSP,onOK:v=>{q.temp=v;markDirty()}});
+  if(b.dataset.act==='w'){q.wait=!q.wait;markDirty()}
+  if(b.dataset.act==='del'){E.steps.splice(i,1);const r=E.repeat,n=E.steps.length;if(r.to>n)r.to=n;if(r.from>r.to)r.from=r.to;markDirty()}
 };
 $('#repBox').onclick=e=>{
-  const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const r=E.repeat,n=E.points.length;
-  if(b.dataset.act==='rep-on'){r.on=!r.on;if(r.on&&(r.to>n||r.from>=r.to)){r.from=Math.min(2,n-1);r.to=n}markDirty()}
-  if(b.dataset.act==='rep-from')openKeypad({title:'Repeat from point',hint:`Loop starts at this point (1 – ${n-1})`,value:String(r.from),min:1,max:n-1,onOK:v=>{r.from=Math.round(v);markDirty()}});
-  if(b.dataset.act==='rep-to')openKeypad({title:'Repeat to point',hint:`Loop ends at this point (2 – ${n})`,value:String(r.to),min:2,max:n,onOK:v=>{r.to=Math.round(v);markDirty()}});
+  const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const r=E.repeat,n=E.steps.length;
+  if(b.dataset.act==='rep-on'){r.on=!r.on;if(r.on&&(r.from<1||r.to>n||r.from>r.to)){r.from=1;r.to=n}markDirty()}
+  if(b.dataset.act==='rep-from')openKeypad({title:'Repeat from step',hint:`First step of the loop (1 – ${n})`,value:String(r.from),min:1,max:n,onOK:v=>{r.from=Math.round(v);markDirty()}});
+  if(b.dataset.act==='rep-to')openKeypad({title:'Repeat to step',hint:`Last step of the loop (1 – ${n})`,value:String(r.to),min:1,max:n,onOK:v=>{r.to=Math.round(v);markDirty()}});
   if(b.dataset.act==='rep-n')openKeypad({title:'Number of cycles',hint:'Total times the loop runs (2 – 999)',value:String(r.count),min:2,max:999,onOK:v=>{r.count=Math.round(v);markDirty()}});
 };
-$('#pAdd').onclick=()=>{const l=last(E.points);E.points.push([l[0]+30*M,l[1]]);markDirty();const w=$('#ptsWrap');w.scrollTop=w.scrollHeight};
+$('#pAdd').onclick=()=>{E.steps.push({...last(E.steps)});markDirty();const w=$('#ptsWrap');w.scrollTop=w.scrollHeight};
 $('#pName').onclick=()=>openKeyboard({title:'Profile name',value:E.name,onOK:v=>{E.name=v;markDirty()}});
 $('#pNew').onclick=()=>guardDirty(()=>editPreset(null));
-$('#pDup').onclick=()=>guardDirty(()=>{E={id:null,name:E.name+' copy',points:clone(E.points),repeat:clone(E.repeat),dirty:true};renderProfiles()});
+$('#pDup').onclick=()=>guardDirty(()=>{E={id:null,name:E.name+' copy',steps:clone(E.steps),repeat:clone(E.repeat),dirty:true};renderProfiles()});
 $('#pDel').onclick=()=>{
   if(!E.id){editPreset(S.presets[0]||null);return}
   openConfirm({title:'Delete preset',msg:`“${esc(E.name)}” will be permanently deleted.`,ok:'DELETE',danger:true,onOK(){
@@ -879,8 +1113,8 @@ $('#pDel').onclick=()=>{
 };
 $('#pRevert').onclick=()=>editPreset(S.presets.find(p=>p.id===E.id));
 function savePreset(asNew){
-  if(asNew||!E.id){E.id='p'+Date.now().toString(36);S.presets.push({id:E.id,name:E.name,points:clone(E.points),repeat:clone(E.repeat)})}
-  else{const p=S.presets.find(p=>p.id===E.id);p.name=E.name;p.points=clone(E.points);p.repeat=clone(E.repeat)}
+  if(asNew||!E.id){E.id='p'+Date.now().toString(36);S.presets.push({id:E.id,name:E.name,kind:'step',steps:clone(E.steps),repeat:clone(E.repeat)})}
+  else{const p=S.presets.find(p=>p.id===E.id);p.name=E.name;p.kind='step';p.steps=clone(E.steps);p.repeat=clone(E.repeat)}
   if(run.preset&&run.preset.id===E.id&&!runActive())selectRunPreset(E);
   E.dirty=false;save();renderProfiles();toast(`SAVED · ${E.name}`);
 }
@@ -986,6 +1220,7 @@ function renderSystem(){
   const vb=(act,txt)=>`<button class="vbtn" data-act="${act}">${txt}</button>`;
   const seg=(act,opts,cur)=>`<div class="seg">${opts.map(([v,l])=>`<button data-act="${act}" data-v="${v}" class="${String(v)===String(cur)?'on':''}">${l}</button>`).join('')}</div>`;
   $('#view-system').innerHTML=`
+  <div class="col">
   <div class="panel"><div class="ph">Chamber controller<span class="r">Watlow F4 · Modbus RTU · RS-232</span></div><div class="rows">
     ${row('SERIAL PORT','USB-RS232 adapter on the Pi',vb('port',s.port))}
     ${row('BAUD RATE','Must match the F4 communications menu',vb('baud',s.baud))}
@@ -993,18 +1228,22 @@ function renderSystem(){
     ${row('POLL INTERVAL','Chamber temperature and alarm status',vb('poll',s.poll+' s'))}
     ${row('COMM TIMEOUT','No reply for this long → fault, commands stop',vb('commTimeout',s.commTimeout+' s'))}
   </div></div>
+  <div class="panel grow"><div class="ph">Data logging<span class="r">SIFT</span></div><div class="rows">
+    ${row('SIFT','Logging to SIFT will be configured later',`<span class="calTag">NOT CONFIGURED</span>`)}
+  </div></div>
+  </div>
+  <div class="col">
   <div class="panel"><div class="ph">Safety limits<span class="r">Tenney over-temp is independent</span></div><div class="rows">
     ${row('MIN SETPOINT','Setpoints below this are refused',vb('minSP',fmtT(s.minSP)+' °C'))}
     ${row('MAX SETPOINT','Setpoints above this are refused',vb('maxSP',fmtT(s.maxSP)+' °C'))}
-    ${row('RAMP WARNING','Profile editor warns above this rate',vb('maxRamp',s.maxRamp.toFixed(1)+' °C/min'))}
   </div></div>
-  <div class="panel"><div class="ph">Profile behavior</div><div class="rows">
+  <div class="panel grow"><div class="ph">Profile behavior</div><div class="rows">
     ${row('ON STOP / FINISH','',seg('onStop',[['hold','HOLD SETPOINT'],['ambient','GO TO AMBIENT']],s.onStop))}
-    ${row('AMBIENT SETPOINT','Used by “go to ambient”',vb('ambient',fmtT(s.ambient)+' °C'))}
+    ${row('AMBIENT SETPOINT','Top-bar GO TO AMBIENT button and “go to ambient” on stop',vb('ambient',fmtT(s.ambient)+' °C'))}
+    ${row('ARRIVAL BAND','WAIT steps start timing once the chamber is this close',vb('arriveBand','±'+fmtT(s.arriveBand)+' °C'))}
+    ${row('ARRIVAL TIMEOUT','Warn if a WAIT step hasn’t arrived after this long',vb('arriveTimeout',s.arriveTimeout?s.arriveTimeout+' min':'OFF'))}
   </div></div>
-  <div class="panel"><div class="ph">Data logging<span class="r">SIFT</span></div><div class="rows">
-    ${row('SIFT','Logging to SIFT will be configured later',`<span class="calTag">NOT CONFIGURED</span>`)}
-  </div></div>
+  </div>
   <div class="panel" style="grid-column:1/-1"><div class="ph">Demo · simulation<span class="r">Only exists while running on fake data</span></div><div class="rows">
     ${row('SIMULATION SPEED','Speeds up the fake chamber',seg('simSpeed',[[1,'1×'],[10,'10×'],[60,'60×'],[300,'300×']],s.simSpeed))}
     ${row('F4 COMMUNICATION',sim.commOk?'Cut the fake serial link to see the fault screen':'Link cut · fault after the comm timeout',`<button class="key ${sim.commOk?'red':'go'}" data-act="comm" style="min-width:260px">${sim.commOk?'SIMULATE COMM LOSS':'RESTORE COMM'}</button>`)}
@@ -1023,7 +1262,8 @@ $('#view-system').onclick=e=>{
   if(a==='commTimeout')num('Comm timeout','commTimeout',{unit:'s',min:2,max:120,hint:'2 – 120 seconds'});
   if(a==='minSP')num('Min setpoint','minSP',{unit:'°C',min:-100,max:s.maxSP-1});
   if(a==='maxSP')num('Max setpoint','maxSP',{unit:'°C',min:s.minSP+1,max:250});
-  if(a==='maxRamp')num('Ramp warning','maxRamp',{unit:'°C/min',min:.1,max:50});
+  if(a==='arriveBand')num('Arrival band','arriveBand',{unit:'°C',min:.1,max:20,hint:'± around the step temperature · 0.1 – 20 °C'});
+  if(a==='arriveTimeout')num('Arrival timeout','arriveTimeout',{unit:'min',min:0,max:1440,hint:'0 = no warning · up to 1440 min'});
   if(a==='ambient')num('Ambient setpoint','ambient',{unit:'°C',min:s.minSP,max:s.maxSP});
   if(a==='onStop'){s.onStop=b.dataset.v;done()}
   if(a==='simSpeed'){s.simSpeed=+b.dataset.v;done()}
@@ -1111,6 +1351,10 @@ function showView(v){
 }
 $$('.tabs button').forEach(b=>b.onclick=()=>showView(b.dataset.view));
 document.addEventListener('keydown',e=>{if(!keyHandler&&/^[1-4]$/.test(e.key))showView(['run','profiles','cal','system'][+e.key-1])});
+/* page zoom lock: block Ctrl+wheel, Ctrl +/-/0 and (WebKit) gesture events; CSS touch-action blocks pinch */
+addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['+','=','-','_','0'].includes(e.key))e.preventDefault()},{capture:true});
+['gesturestart','gesturechange','gestureend'].forEach(t=>addEventListener(t,e=>e.preventDefault(),{passive:false}));
 function drawVisible(){if(S.view==='run'){drawMain();drawMini()}if(S.view==='profiles')drawPreview()}
 function refreshAll(){updateLive();drawVisible()}
 function fit(){
@@ -1122,10 +1366,13 @@ addEventListener('resize',fit);
 
 renderTiles();
 editPreset(S.presets[0]||null);
-if(!LIVE){if(S.presets[1])selectRunPreset(S.presets[1]);else if(S.presets[0])selectRunPreset(S.presets[0]);}
 fit();refreshAll();
-/* dev helpers: #profiles etc. opens a tab; ?demo starts the selected profile 3.5 h in; ?fault also cuts F4 comm */
-if(location.search.includes('demo')&&run.preset){startRun();advance(3.5*H)}
+/* dev helpers: #profiles etc. opens a tab; ?demo loads the first profile and runs it 25 min in;
+   ?wait does the same with every step set to wait for arrival; ?fault also cuts F4 comm */
+if(!LIVE&&/demo|wait/.test(location.search)&&S.presets[0]){
+  const p=clone(S.presets[0]);if(location.search.includes('wait'))p.steps.forEach(q=>q.wait=true);
+  selectRunPreset(p);startRun();advance(25*M);
+}
 if(location.search.includes('fault')){sim.commOk=false;advance(30)}
 if(LIVE)liveInit();
 const hv=location.hash.slice(1);if(['run','profiles','cal','system'].includes(hv))showView(hv);

@@ -4,8 +4,9 @@
 * Reads the Sequent Microsystems 8-thermocouple hat (all channels type T).
 * Talks to the Tenney TJR's Watlow F4 over RS-232, Modbus RTU:
   polls process value / setpoint / output power / alarms, writes setpoint 1.
-* Runs time/temperature profiles (with repeat loops) by writing the
-  interpolated setpoint to the F4 every second.
+* Runs step profiles (hold each temperature for a duration, optionally only
+  counting once the chamber has arrived; with repeat loops) by writing each
+  step's setpoint to the F4 when the step begins.
 * If the F4 stops answering for longer than the comm timeout, the link is
   declared lost: all writes stop and a running profile is halted until the
   operator resumes it.
@@ -60,7 +61,9 @@ COLORS = ["#4af6c3", "#ff7ac6", "#4da3ff", "#ffe14a", "#b98cff", "#ff6a3d", "#8c
 NOCAL = {"mode": "none", "offset": 0, "gain": 1, "pts": [], "date": None}
 DEFAULT_SETTINGS = {
     "port": "/dev/ttyUSB0", "baud": 9600, "addr": 1, "poll": 2, "commTimeout": 6,
-    "minSP": -70, "maxSP": 180, "maxRamp": 5, "onStop": "hold", "ambient": 25,
+    "minSP": -70, "maxSP": 180, "onStop": "hold", "ambient": 25,
+    "arriveBand": 2.0,     # °C: a "wait for arrival" step starts timing once PV is this close
+    "arriveTimeout": 60,   # min: warn if a step is still waiting after this long (0 = off)
 }
 # Enclosure plug label for each hat channel (index 0 = hat CH1). The plugs on the chamber
 # enclosure are labelled differently from the hat's own channel numbers.
@@ -69,17 +72,17 @@ DEFAULT_CHANNELS = [
     {"name": f"Channel {PLUG[i]}", "enabled": True, "visible": True, "color": COLORS[PLUG[i] - 1], "cal": dict(NOCAL)}
     for i in range(8)
 ]
+# Profiles are lists of steps: the setpoint jumps to `temp` and holds for `dur` seconds. With `wait` on,
+# the step's timer only starts once the chamber PV is within arriveBand of `temp` (see Chamber._tick).
 DEFAULT_PRESETS = [
-    {"id": "p1", "name": "Quick check 50 °C", "points": [[0, 25], [10 * M, 50], [25 * M, 50], [35 * M, 25]],
-     "repeat": {"on": False, "from": 2, "to": 3, "count": 2}},
-    {"id": "p2", "name": "Thermal cycle −40/+85",
-     "points": [[0, 25], [30 * M, -40], [90 * M, -40], [150 * M, 85], [210 * M, 85], [270 * M, -40], [300 * M, 25]],
-     "repeat": {"on": True, "from": 2, "to": 6, "count": 3}},
-    {"id": "p3", "name": "Bake-out 125 °C", "points": [[0, 25], [45 * M, 125], [12 * H + 45 * M, 125], [13 * H + 30 * M, 25]],
-     "repeat": {"on": False, "from": 2, "to": 3, "count": 2}},
-    {"id": "p4", "name": "Cold soak −65 °C", "points": [[0, 25], [60 * M, -65], [180 * M, -65], [240 * M, 25]],
-     "repeat": {"on": False, "from": 2, "to": 3, "count": 2}},
+    {"id": "p1", "name": "Example step test", "kind": "step",
+     "steps": [{"dur": 20 * M, "temp": 30, "wait": False},
+               {"dur": 40 * M, "temp": 100, "wait": False},
+               {"dur": 30 * M, "temp": -70, "wait": False}],
+     "repeat": {"on": False, "from": 1, "to": 2, "count": 2}},
 ]
+MAX_STEPS = 200
+MIN_STEP_DUR = 60
 
 
 class UserError(Exception):
@@ -87,47 +90,52 @@ class UserError(Exception):
 
 
 # ---------------------------------------------------------------- profiles
-def expand(p):
-    pts, r = p["points"], p.get("repeat") or {}
-    out = [list(x) for x in pts]
-    if not r.get("on") or int(r.get("count", 1)) < 2:
-        return out
-    a, b, n = int(r["from"]) - 1, int(r["to"]) - 1, int(r["count"])
-    if a < 0 or b >= len(pts) or b <= a:
-        return out
-    loop = pts[b][0] - pts[a][0]
-    out = [list(x) for x in pts[: b + 1]]
-    for k in range(1, n):
-        out += [[pts[i][0] + k * loop, pts[i][1]] for i in range(a + 1, b + 1)]
-    out += [[pts[i][0] + (n - 1) * loop, pts[i][1]] for i in range(b + 1, len(pts))]
+def is_step_preset(p):
+    return isinstance(p, dict) and p.get("kind") == "step" and isinstance(p.get("steps"), list)
+
+
+def expand_steps(p):
+    """Unroll the repeat loop. Each entry is {dur, temp, wait, n, cyc}: n is the step's number in the
+    editor (1-based), cyc is the loop cycle it belongs to (1..count), or 0 outside the loop."""
+    steps, r = p["steps"], p.get("repeat") or {}
+
+    def cp(i, k):
+        s = steps[i]
+        return {"dur": float(s["dur"]), "temp": float(s["temp"]), "wait": bool(s.get("wait")), "n": i + 1, "cyc": k}
+
+    a, b, n = int(r.get("from", 1)) - 1, int(r.get("to", 1)) - 1, int(r.get("count", 1))
+    if not r.get("on") or n < 2 or a < 0 or b >= len(steps) or b < a:
+        return [cp(i, 0) for i in range(len(steps))]
+    out = [cp(i, 0) for i in range(a)]
+    for k in range(1, n + 1):
+        out += [cp(i, k) for i in range(a, b + 1)]
+    out += [cp(i, 0) for i in range(b + 1, len(steps))]
     return out
 
 
-def interp(pts, t):
-    if t <= pts[0][0]:
-        return pts[0][1]
-    for (t0, v0), (t1, v1) in zip(pts, pts[1:]):
-        if t <= t1:
-            return v1 if t1 == t0 else v0 + (v1 - v0) * (t - t0) / (t1 - t0)
-    return pts[-1][1]
-
-
 def validate_preset(p, s):
+    if not isinstance(p, dict) or not isinstance(p.get("steps"), list):
+        raise UserError("profile has no steps")
     try:
-        pts = [[float(t), float(v)] for t, v in p["points"]]
+        steps = [{"dur": float(x["dur"]), "temp": float(x["temp"]), "wait": bool(x.get("wait"))} for x in p["steps"]]
     except Exception:
-        raise UserError("profile points are malformed")
-    if len(pts) < 2:
-        raise UserError("profile needs at least 2 points")
-    for i, (t, v) in enumerate(pts):
-        if not s["minSP"] <= v <= s["maxSP"]:
-            raise UserError(f"point {i + 1} temperature {v} is outside the setpoint limits")
-        if i and t <= pts[i - 1][0]:
-            raise UserError(f"point {i + 1} time must be later than point {i}")
-    r = p.get("repeat") or {"on": False, "from": 1, "to": 2, "count": 2}
-    if r.get("on") and not (1 <= int(r["from"]) < int(r["to"]) <= len(pts) and int(r["count"]) >= 2):
+        raise UserError("profile steps are malformed")
+    if not 1 <= len(steps) <= MAX_STEPS:
+        raise UserError(f"profile needs 1 to {MAX_STEPS} steps")
+    for i, x in enumerate(steps):
+        if not s["minSP"] <= x["temp"] <= s["maxSP"]:
+            raise UserError(f"step {i + 1} temperature {x['temp']:g} is outside the setpoint limits")
+        if x["dur"] < MIN_STEP_DUR:
+            raise UserError(f"step {i + 1} must last at least 1 minute")
+    r = p.get("repeat") or {}
+    try:
+        r = {"on": bool(r.get("on")), "from": int(r.get("from", 1)), "to": int(r.get("to", 1)),
+             "count": int(r.get("count", 2))}
+    except Exception:
+        raise UserError("repeat settings are malformed")
+    if r["on"] and not (1 <= r["from"] <= r["to"] <= len(steps) and 2 <= r["count"] <= 999):
         raise UserError("repeat range is invalid")
-    return {"id": p.get("id"), "name": str(p.get("name", "Profile")), "points": pts, "repeat": r}
+    return {"id": p.get("id"), "name": str(p.get("name", "Profile")), "kind": "step", "steps": steps, "repeat": r}
 
 
 # ---------------------------------------------------------------- modbus
@@ -204,10 +212,31 @@ class Config:
                     self.data[k] = saved[k]
             if isinstance(saved.get("settings"), dict):
                 self.data["settings"].update(saved["settings"])
+                self.data["settings"].pop("maxRamp", None)  # ramp profiles were removed
+            if self._migrate_presets():
+                self._write()
         except FileNotFoundError:
             pass
         except Exception:
             log.exception("could not read %s, using defaults", CONFIG_PATH)
+
+    def _migrate_presets(self):
+        """Ramp (time/temperature point) profiles were replaced by step profiles: drop any old
+        presets, and fall back to the example preset if none are left. Returns True if changed."""
+        old = [p for p in self.data["presets"] if not is_step_preset(p)]
+        if not old:
+            return False
+        for p in old:
+            log.warning("removing old ramp profile '%s' (profiles are now step-based)", p.get("name"))
+        self.data["presets"] = [p for p in self.data["presets"] if is_step_preset(p)] or copy.deepcopy(DEFAULT_PRESETS)
+        return True
+
+    def _write(self):
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = CONFIG_PATH + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(self.data, f, indent=1)
+        os.replace(tmp, CONFIG_PATH)
 
     def get(self):
         with self.lock:
@@ -228,12 +257,9 @@ class Config:
                 if not isinstance(patch["settings"], dict):
                     raise UserError("settings must be an object")
                 patch["settings"].pop("simSpeed", None)
+                patch["settings"].pop("maxRamp", None)
                 self.data["settings"].update(patch["settings"])
-            os.makedirs(DATA_DIR, exist_ok=True)
-            tmp = CONFIG_PATH + ".tmp"
-            with open(tmp, "w") as f:
-                json.dump(self.data, f, indent=1)
-            os.replace(tmp, CONFIG_PATH)
+            self._write()
 
 
 # ---------------------------------------------------------------- chamber
@@ -256,8 +282,16 @@ class Chamber:
         self.tc = [None] * 8
         self.hat_ok = False
         self.hist = collections.deque(maxlen=int(HISTORY_SECONDS / SAMPLE_PERIOD))
-        self.run = {"status": "idle", "preset": None, "elapsed": 0.0, "startT": 0.0}
+        self.run = self._new_run(None)
         self._polls = 0
+
+    @staticmethod
+    def _new_run(preset):
+        # status: idle | running | paused | fault | complete. elapsed = run time excluding pauses.
+        # stepIdx indexes preset["exp"]; phase is "waiting" (for arrival) or "soaking" (timer running).
+        return {"status": "idle", "preset": preset, "elapsed": 0.0, "startT": 0.0, "stepIdx": 0,
+                "stepElapsed": 0.0, "phase": "soaking", "waitElapsed": 0.0, "arriveLate": False,
+                "arriveAcked": True}
 
     def start(self):
         for fn in (self._f4_loop, self._tc_loop, self._control_loop, self._record_loop):
@@ -397,20 +431,51 @@ class Chamber:
             time.sleep(0.5)
             now = time.monotonic()
             dt, last = now - last, now
-            with self.lock:
-                r = self.run
-                if r["status"] != "running" or self.comm == "lost":
-                    continue
-                exp = r["preset"]["exp"]
-                dur = exp[-1][0]
-                r["elapsed"] = min(r["elapsed"] + dt, dur)
-                self._queue_sp(interp(exp, r["elapsed"]))
-                if r["elapsed"] >= dur:
-                    r["status"] = "complete"
-                    log.info("profile '%s' complete", r["preset"]["name"])
-                    s = self.cfg.settings()
-                    if s["onStop"] == "ambient":
-                        self._queue_sp(float(s["ambient"]), force=True)
+            self._tick(dt)
+
+    def _tick(self, dt):
+        """Advance a running step profile by dt seconds."""
+        with self.lock:
+            r = self.run
+            if r["status"] != "running" or self.comm == "lost":
+                return
+            s = self.cfg.settings()
+            r["elapsed"] += dt
+            step = r["preset"]["exp"][r["stepIdx"]]
+            if r["phase"] == "waiting":
+                r["waitElapsed"] += dt
+                pv = self.f4["pv"]
+                if self.fresh() and pv is not None and abs(pv - step["temp"]) <= float(s["arriveBand"]):
+                    r["phase"], r["arriveLate"], r["arriveAcked"] = "soaking", False, True
+                    log.info("step %d reached %.1f after %.0f s", r["stepIdx"] + 1, step["temp"], r["waitElapsed"])
+                elif (float(s["arriveTimeout"]) > 0 and not r["arriveLate"]
+                      and r["waitElapsed"] >= float(s["arriveTimeout"]) * M):
+                    r["arriveLate"], r["arriveAcked"] = True, False
+                    log.warning("step %d has not reached %.1f after %.0f min", r["stepIdx"] + 1, step["temp"],
+                                r["waitElapsed"] / M)
+            else:
+                r["stepElapsed"] += dt
+                if r["stepElapsed"] >= step["dur"]:
+                    self._enter_step(r["stepIdx"] + 1)
+
+    def _enter_step(self, i):
+        """Start step i of the running profile (or complete the run). Caller holds the lock."""
+        r = self.run
+        exp = r["preset"]["exp"]
+        if i >= len(exp):
+            r.update(status="complete", stepIdx=len(exp) - 1, stepElapsed=exp[-1]["dur"], phase="soaking",
+                     arriveLate=False, arriveAcked=True)
+            log.info("profile '%s' complete", r["preset"]["name"])
+            s = self.cfg.settings()
+            if s["onStop"] == "ambient":
+                self._queue_sp(float(s["ambient"]), force=True)
+            return
+        step = exp[i]
+        r.update(stepIdx=i, stepElapsed=0.0, waitElapsed=0.0, phase="waiting" if step["wait"] else "soaking",
+                 arriveLate=False, arriveAcked=True)
+        self._queue_sp(step["temp"], force=True)
+        log.info("step %d/%d: %.1f for %.0f min%s", i + 1, len(exp), step["temp"], step["dur"] / M,
+                 " after arrival" if step["wait"] else "")
 
     def _record_loop(self):
         while True:
@@ -442,8 +507,16 @@ class Chamber:
         with self.lock:
             if self._active():
                 raise UserError("stop the running profile first")
-            p["exp"] = expand(p)
-            self.run = {"status": "idle", "preset": p, "elapsed": 0.0, "startT": 0.0}
+            p["exp"] = expand_steps(p)
+            self.run = self._new_run(p)
+
+    def clear_run(self):
+        with self.lock:
+            if self._active():
+                raise UserError("stop the running profile first")
+            if self.run["preset"]:
+                log.info("profile '%s' unloaded", self.run["preset"]["name"])
+            self.run = self._new_run(None)
 
     def start_run(self):
         with self.lock:
@@ -453,9 +526,10 @@ class Chamber:
                 raise UserError("F4 is not responding")
             if self._active():
                 raise UserError("profile already running")
-            self.run.update(status="running", elapsed=0.0, startT=time.time())
-            self._queue_sp(self.run["preset"]["exp"][0][1], force=True)
+            self.run = self._new_run(self.run["preset"])
+            self.run.update(status="running", startT=time.time())
             log.info("profile '%s' started", self.run["preset"]["name"])
+            self._enter_step(0)
 
     def pause_run(self):
         with self.lock:
@@ -471,7 +545,8 @@ class Chamber:
             if self.comm == "lost":
                 raise UserError("F4 is not responding")
             self.run["status"] = "running"
-            self._sp_target_raw = None  # re-assert setpoint on next tick
+            # re-assert the current step's setpoint (it may have been lost with the F4 link)
+            self._queue_sp(self.run["preset"]["exp"][self.run["stepIdx"]]["temp"], force=True)
             log.info("profile resumed at %.0f s", self.run["elapsed"])
 
     def stop_run(self):
@@ -479,7 +554,7 @@ class Chamber:
         with self.lock:
             if not self._active():
                 raise UserError("no profile running")
-            self.run.update(status="idle", elapsed=0.0)
+            self.run = self._new_run(self.run["preset"])
             if s["onStop"] == "ambient" and self.comm != "lost":
                 self._queue_sp(float(s["ambient"]), force=True)
             log.info("profile stopped by operator")
@@ -489,6 +564,7 @@ class Chamber:
             if self.comm == "restored":
                 self.comm = "ok"
             self.alarm_acked = True
+            self.run["arriveAcked"] = True
 
     # -- API views ---------------------------------------------------------
     def state(self):
@@ -581,6 +657,7 @@ class Handler(SimpleHTTPRequestHandler):
             "/api/run/pause": chamber.pause_run,
             "/api/run/resume": chamber.resume_run,
             "/api/run/stop": chamber.stop_run,
+            "/api/run/clear": chamber.clear_run,
             "/api/ack": chamber.ack,
         }
         if path not in actions:
