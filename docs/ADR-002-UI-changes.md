@@ -64,7 +64,7 @@ The runner ticks every 0.5 s, as today:
 
 `elapsed` stays as wall-clock run time, excluding pauses. *Remaining* is the sum of the remaining step durations. When a waiting step is ahead or in progress, it is shown as a minimum (`≥ 1:10:00`), because arrival time is unknown.
 
-New settings, on the System tab under *Profile behavior*:
+New settings, on the System tab under *Profile behavior* (the System tab was later removed; see ADR-003):
 
 | Setting | Default | Range |
 |---|---|---|

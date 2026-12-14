@@ -196,17 +196,6 @@ tr.loop .idx{box-shadow:inset 4px 0 var(--amber);background:rgba(255,160,40,.07)
 .result{border:1px solid var(--line2);padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:6px 20px;font-size:18px;font-weight:700}
 .result span{color:var(--amber);font-size:13px;letter-spacing:1.3px}
 
-/* system */
-#view-system{grid-template-columns:1fr 1fr;grid-auto-rows:min-content;gap:12px;align-content:start}
-.rows{padding:0 16px 6px}
-.srow{display:flex;align-items:center;gap:16px;min-height:72px;border-top:1px dotted var(--line2)}
-.srow:first-child{border-top:0}
-.srow .k{flex:1;font-size:19px;font-weight:700}
-.srow .k small{display:block;font-size:14px;color:var(--muted);margin-top:4px;font-weight:400}
-.srow .vbtn{min-width:200px}
-#view-system .col{display:flex;flex-direction:column;gap:12px;min-width:0}
-#view-system .col .grow{flex:1}
-
 /* modals */
 #overlay{position:absolute;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:10}
 #overlay.on{display:flex}
@@ -248,7 +237,6 @@ tr.loop .idx{box-shadow:inset 4px 0 var(--amber);background:rgba(255,160,40,.07)
       <button data-view="run" class="on"><span class="fk">1</span>RUN</button>
       <button data-view="profiles"><span class="fk">2</span>PROFILES</button>
       <button data-view="cal"><span class="fk">3</span>CALIBRATE</button>
-      <button data-view="system"><span class="fk">4</span>SYSTEM</button>
     </nav>
     <div class="status">
       <button class="ambBtn" id="btnAmb"><span class="l">GO TO AMBIENT</span><span class="v" id="ambV">--</span></button>
@@ -371,8 +359,6 @@ tr.loop .idx{box-shadow:inset 4px 0 var(--amber);background:rgba(255,160,40,.07)
       <div class="panel scrollY" id="calPanel"></div>
     </section>
 
-    <!-- SYSTEM -->
-    <section class="view" id="view-system"></section>
   </main>
 
   <div id="overlay"></div>
@@ -566,7 +552,7 @@ async function api(p,body={}){
   catch(e){toast('ERROR · BACKEND NOT RESPONDING')}
 }
 function liveSaveSoon(){clearTimeout(liveSaveT);liveSaveT=setTimeout(()=>{
-  fetch('/api/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({presets:S.presets,channels:S.ch,settings:S.set})})
+  fetch('/api/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({presets:S.presets,channels:S.ch})})
     .then(r=>{if(!r.ok)throw 0}).catch(()=>toast('ERROR · SETTINGS NOT SAVED'))},300)}
 const nz=v=>v==null?NaN:v;
 function ingest(h){
@@ -597,21 +583,9 @@ async function liveInit(){
   hist.t.length=0;hist.pv.length=0;hist.sp.length=0;hist.tc.forEach(a=>a.length=0);histLastT=0;run.preset=null;
   await livePoll();
   const src=$('#stSrc');src.textContent='LIVE';src.className='v ok';
-  renderTiles();editPreset(S.presets[0]||null);if(S.view==='cal')renderCal();if(S.view==='system')renderSystem();
+  renderTiles();editPreset(S.presets[0]||null);if(S.view==='cal')renderCal();
   refreshAll();setInterval(livePoll,1000);
 }
-function updateLink(){
-  const box=document.getElementById('linkRows');if(!box||!LV)return;const f=LV.f4,s=S.set;
-  const ago=f.lastOk?Math.max(0,LV.now-f.lastOk).toFixed(1)+' s ago':'never';
-  const st=f.comm==='lost'?['NOT RESPONDING','down']:!f.fresh?['NO REPLY · RETRYING','']:['CONNECTED','up'];
-  const op={0:'STATIC SETPOINT',1:'F4 PROFILE PRE-RUN',2:'F4 PROFILE RUNNING',3:'F4 PROFILE ON HOLD'}[f.opMode]??'--';
-  const row=(k,v,cls='')=>`<div class="srow"><div class="k">${k}</div><b class="${cls}" style="font-size:19px">${v}</b></div>`;
-  box.innerHTML=row('F4 LINK',st[0],st[1])+row('LAST REPLY',ago)+row('PORT',`${esc(s.port)} · ${s.baud} 8N1 · addr ${s.addr}`)
-    +row('F4 MODE',op,f.opMode>0?'down':'')+row('UNITS / DECIMALS',`°${f.units||'-'} · ${f.decimals}`)
-    +row('LAST ERROR',f.error?esc(f.error).toUpperCase():'NONE',f.error?'down':'up')
-    +row('TC HAT',hatOk?'OK':'NO READINGS',hatOk?'up':'down');
-}
-
 /* ---------- run control ---------- */
 const runActive=()=>['running','paused','fault'].includes(run.status);
 function startRun(){
@@ -944,7 +918,6 @@ function updateLive(){
   $('#phAddr').textContent=S.set.addr;
   const hp=$('#stHat');hp.textContent=hatOk?'OK':'ERROR';hp.className='v '+(hatOk?'ok':'bad');
   $('#pwr').innerHTML=sim.commOk&&cham.heat!=null?`<span class="${cham.heat>0?'amb':'mut'}">HEAT ${Math.round(cham.heat)}%</span> &nbsp;<span style="color:${cham.cool>0?'#5c9dff':'var(--muted)'}">COOL ${Math.round(cham.cool)}%</span>`:'<span class="mut">--</span>';
-  if(S.view==='system')updateLink();
   const pv=$('#pv');pv.textContent=sim.commOk?fmtT(last(hist.pv)):fmtT(lastGood(hist.pv));pv.classList.toggle('stale',!sim.commOk);
   $('#sp').innerHTML=fmtT(cham.sp)+' <span class="amb">°C</span>';
   const r=rateOf(hist.pv),rs=trend('pv',r);$('#rate').innerHTML=`<span class="${trendCls(rs)}">${fmtTrend(r,rs)}</span> <span class="amb">°C/MIN</span>`;
@@ -1011,7 +984,7 @@ $('#btnSetSP').onclick=()=>openKeypad({title:'Chamber setpoint',hint:`Sent to Wa
 $('#btnAmb').onclick=()=>{
   const a=S.set.ambient;
   openConfirm({title:'Go to ambient',ok:`SET ${fmtT(a)} °C`,
-    msg:`Set the chamber setpoint to the ambient value, <b>${fmtT(a)} °C</b>?${run.preset?' The loaded profile stays loaded but will not run.':''}<br><span class="mut" style="font-size:15px">Change the ambient value on the SYSTEM tab.</span>`,
+    msg:`Set the chamber setpoint to the ambient value, <b>${fmtT(a)} °C</b>?${run.preset?' The loaded profile stays loaded but will not run.':''}`,
     onOK:()=>sendSetpoint(a)});
 };
 $('#btnPick').onclick=pickProfile;
@@ -1214,63 +1187,6 @@ $('#calPanel').onclick=e=>{
   if(b.dataset.act==='clear')openConfirm({title:`Clear ${lbl(i)} calibration`,msg:'Readings will go back to the raw hat values.',ok:'CLEAR',danger:true,onOK(){S.ch[i].cal=clone(NOCAL);save();calSelect(i);toast(`CALIBRATION CLEARED · ${lbl(i)}`)}});
 };
 
-/* ---------- system view ---------- */
-function renderSystem(){
-  const s=S.set,row=(k,sub,ctl)=>`<div class="srow"><div class="k">${k}${sub?`<small>${sub}</small>`:''}</div>${ctl}</div>`;
-  const vb=(act,txt)=>`<button class="vbtn" data-act="${act}">${txt}</button>`;
-  const seg=(act,opts,cur)=>`<div class="seg">${opts.map(([v,l])=>`<button data-act="${act}" data-v="${v}" class="${String(v)===String(cur)?'on':''}">${l}</button>`).join('')}</div>`;
-  $('#view-system').innerHTML=`
-  <div class="col">
-  <div class="panel"><div class="ph">Chamber controller<span class="r">Watlow F4 · Modbus RTU · RS-232</span></div><div class="rows">
-    ${row('SERIAL PORT','USB-RS232 adapter on the Pi',vb('port',s.port))}
-    ${row('BAUD RATE','Must match the F4 communications menu',vb('baud',s.baud))}
-    ${row('MODBUS ADDRESS','',vb('addr',s.addr))}
-    ${row('POLL INTERVAL','Chamber temperature and alarm status',vb('poll',s.poll+' s'))}
-    ${row('COMM TIMEOUT','No reply for this long → fault, commands stop',vb('commTimeout',s.commTimeout+' s'))}
-  </div></div>
-  <div class="panel grow"><div class="ph">Data logging<span class="r">SIFT</span></div><div class="rows">
-    ${row('SIFT','Logging to SIFT will be configured later',`<span class="calTag">NOT CONFIGURED</span>`)}
-  </div></div>
-  </div>
-  <div class="col">
-  <div class="panel"><div class="ph">Safety limits<span class="r">Tenney over-temp is independent</span></div><div class="rows">
-    ${row('MIN SETPOINT','Setpoints below this are refused',vb('minSP',fmtT(s.minSP)+' °C'))}
-    ${row('MAX SETPOINT','Setpoints above this are refused',vb('maxSP',fmtT(s.maxSP)+' °C'))}
-  </div></div>
-  <div class="panel grow"><div class="ph">Profile behavior</div><div class="rows">
-    ${row('ON STOP / FINISH','',seg('onStop',[['hold','HOLD SETPOINT'],['ambient','GO TO AMBIENT']],s.onStop))}
-    ${row('AMBIENT SETPOINT','Top-bar GO TO AMBIENT button and “go to ambient” on stop',vb('ambient',fmtT(s.ambient)+' °C'))}
-    ${row('ARRIVAL BAND','WAIT steps start timing once the chamber is this close',vb('arriveBand','±'+fmtT(s.arriveBand)+' °C'))}
-    ${row('ARRIVAL TIMEOUT','Warn if a WAIT step hasn’t arrived after this long',vb('arriveTimeout',s.arriveTimeout?s.arriveTimeout+' min':'OFF'))}
-  </div></div>
-  </div>
-  <div class="panel" style="grid-column:1/-1"><div class="ph">Demo · simulation<span class="r">Only exists while running on fake data</span></div><div class="rows">
-    ${row('SIMULATION SPEED','Speeds up the fake chamber',seg('simSpeed',[[1,'1×'],[10,'10×'],[60,'60×'],[300,'300×']],s.simSpeed))}
-    ${row('F4 COMMUNICATION',sim.commOk?'Cut the fake serial link to see the fault screen':'Link cut · fault after the comm timeout',`<button class="key ${sim.commOk?'red':'go'}" data-act="comm" style="min-width:260px">${sim.commOk?'SIMULATE COMM LOSS':'RESTORE COMM'}</button>`)}
-    ${row('F4 ALARM','Fake an alarm read from the F4',`<button class="key ${AL.f4.active?'go':'red'}" data-act="f4al" style="min-width:260px">${AL.f4.active?'CLEAR F4 ALARM':'TRIGGER F4 ALARM'}</button>`)}
-  </div></div>`;
-  if(LIVE){$('#view-system').lastElementChild.outerHTML='<div class="panel" style="grid-column:1/-1"><div class="ph">Live link<span class="r">Watlow F4 + thermocouple hat</span></div><div class="rows" id="linkRows"></div></div>';updateLink()}
-}
-$('#view-system').onclick=e=>{
-  const b=e.target.closest('[data-act]');if(!b)return;const s=S.set,a=b.dataset.act;
-  const done=()=>{save();renderSystem();if(E){renderEditor();renderPreview()}refreshAll()};
-  const num=(title,key,o)=>openKeypad(Object.assign({title,value:String(s[key]),onOK:v=>{s[key]=v;done()}},o));
-  if(a==='port')openChoice({title:'Serial port',value:s.port,options:['/dev/ttyUSB0','/dev/ttyUSB1','/dev/ttyAMA0','/dev/serial0'].map(p=>({label:p,value:p})),onPick:v=>{s.port=v;done()}});
-  if(a==='baud')openChoice({title:'Baud rate',value:s.baud,options:[9600,19200].map(p=>({label:String(p),value:p})),onPick:v=>{s.baud=v;done()}});
-  if(a==='addr')num('Modbus address','addr',{min:1,max:247,hint:'1 – 247'});
-  if(a==='poll')num('Poll interval','poll',{unit:'s',min:1,max:60,hint:'1 – 60 seconds'});
-  if(a==='commTimeout')num('Comm timeout','commTimeout',{unit:'s',min:2,max:120,hint:'2 – 120 seconds'});
-  if(a==='minSP')num('Min setpoint','minSP',{unit:'°C',min:-100,max:s.maxSP-1});
-  if(a==='maxSP')num('Max setpoint','maxSP',{unit:'°C',min:s.minSP+1,max:250});
-  if(a==='arriveBand')num('Arrival band','arriveBand',{unit:'°C',min:.1,max:20,hint:'± around the step temperature · 0.1 – 20 °C'});
-  if(a==='arriveTimeout')num('Arrival timeout','arriveTimeout',{unit:'min',min:0,max:1440,hint:'0 = no warning · up to 1440 min'});
-  if(a==='ambient')num('Ambient setpoint','ambient',{unit:'°C',min:s.minSP,max:s.maxSP});
-  if(a==='onStop'){s.onStop=b.dataset.v;done()}
-  if(a==='simSpeed'){s.simSpeed=+b.dataset.v;done()}
-  if(a==='comm'){sim.commOk=!sim.commOk;sim.lostFor=0;done()}
-  if(a==='f4al'){AL.f4.active?AL.f4={active:false,acked:true,text:''}:AL.f4={active:true,acked:false,text:'ALARM 1 · DEVIATION HIGH · INPUT 1'};done()}
-};
-
 /* ---------- modals ---------- */
 const ov=$('#overlay');let keyHandler=null;
 function openModal(title,html){ov.innerHTML=`<div class="modal"><div class="mh">${title}</div><div class="mb">${html}</div></div>`;ov.classList.add('on');return ov.firstChild}
@@ -1346,11 +1262,10 @@ function showView(v){
   $$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
   $$('.view').forEach(s=>s.classList.toggle('on',s.id==='view-'+v));
   if(v==='cal')renderCal();
-  if(v==='system')renderSystem();
   updateLive();drawVisible();
 }
 $$('.tabs button').forEach(b=>b.onclick=()=>showView(b.dataset.view));
-document.addEventListener('keydown',e=>{if(!keyHandler&&/^[1-4]$/.test(e.key))showView(['run','profiles','cal','system'][+e.key-1])});
+document.addEventListener('keydown',e=>{if(!keyHandler&&/^[1-3]$/.test(e.key))showView(['run','profiles','cal'][+e.key-1])});
 /* page zoom lock: block Ctrl+wheel, Ctrl +/-/0 and (WebKit) gesture events; CSS touch-action blocks pinch */
 addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['+','=','-','_','0'].includes(e.key))e.preventDefault()},{capture:true});
@@ -1368,14 +1283,16 @@ renderTiles();
 editPreset(S.presets[0]||null);
 fit();refreshAll();
 /* dev helpers: #profiles etc. opens a tab; ?demo loads the first profile and runs it 25 min in;
-   ?wait does the same with every step set to wait for arrival; ?fault also cuts F4 comm */
+   ?wait does the same with every step set to wait for arrival; ?fault also cuts F4 comm;
+   ?speed=60 runs the fake chamber 60x faster */
 if(!LIVE&&/demo|wait/.test(location.search)&&S.presets[0]){
   const p=clone(S.presets[0]);if(location.search.includes('wait'))p.steps.forEach(q=>q.wait=true);
   selectRunPreset(p);startRun();advance(25*M);
 }
 if(location.search.includes('fault')){sim.commOk=false;advance(30)}
+if(!LIVE)S.set.simSpeed=Math.max(1,+new URLSearchParams(location.search).get('speed')||1);
 if(LIVE)liveInit();
-const hv=location.hash.slice(1);if(['run','profiles','cal','system'].includes(hv))showView(hv);
+const hv=location.hash.slice(1);if(['run','profiles','cal'].includes(hv))showView(hv);
 
 let lastReal=performance.now(),lastDraw=0;
 setInterval(()=>{

@@ -15,7 +15,7 @@ docs/              ADR.md (architecture decisions, review findings), ADR-002 (UI
 ```
 
 ## Previewing the UI without the chamber
-Open `ui/index.html` straight from disk in a browser and it runs on simulated data. `?demo` runs the first profile 25 min in, `?wait` does the same with every step waiting for arrival, `?fault` cuts the fake F4 link, and `#profiles` / `#cal` / `#system` open a tab. On a laptop, mouse wheel zooms the chart's time axis, Shift+wheel zooms temperature, and double-click resets.
+Open `ui/index.html` straight from disk in a browser and it runs on simulated data. `?demo` runs the first profile 25 min in, `?wait` does the same with every step waiting for arrival, `?fault` cuts the fake F4 link, `?speed=60` runs the fake chamber 60× faster, and `#profiles` / `#cal` open a tab. On a laptop, mouse wheel zooms the chart's time axis, Shift+wheel zooms temperature, and double-click resets.
 
 ## On the Pi (`thermal_chamber@10.30.1.241`, app in `~/thermal_chamber`)
 | Task | Command |
@@ -24,6 +24,15 @@ Open `ui/index.html` straight from disk in a browser and it runs on simulated da
 | Backend logs | `journalctl -u thermal-chamber -f` |
 | Reload screen | `pkill -f "^/usr/lib/firefox/firefox --kiosk"` (it respawns) |
 | Restore factory F4 PID | `sudo systemctl stop thermal-chamber && python3 f4tune_write.py rollback && sudo systemctl start thermal-chamber` |
+
+## Changing settings
+There is no settings screen: setup (serial port, Modbus address, poll and comm timeout, setpoint limits, on-stop rule, ambient setpoint, arrival band and timeout) is fixed and can't be changed from the touchscreen or the API ([ADR-003](docs/ADR-003-settings-read-only.md)). To change it, edit the `settings` block of `data/config.json` on the Pi with the service stopped, because the server rewrites the file whenever presets or channels are saved:
+```
+sudo systemctl stop thermal-chamber
+nano ~/thermal_chamber/data/config.json
+sudo systemctl start thermal-chamber
+pkill -f "^/usr/lib/firefox/firefox --kiosk"   # reload the screen so it picks up the new values
+```
 
 ## Updating an existing Pi
 `server.py`, `ui/index.html` and the config format change together, so deploy them together (an old server cannot run the new UI's step profiles).

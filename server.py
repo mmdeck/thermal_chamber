@@ -253,12 +253,10 @@ class Config:
                     if not isinstance(patch[k], list):
                         raise UserError(f"{k} must be a list")
                     self.data[k] = patch[k]
+            # Settings are fixed setup: they change only by editing data/config.json on the Pi
+            # (with the service stopped). A settings key sent here is ignored, not saved.
             if "settings" in patch:
-                if not isinstance(patch["settings"], dict):
-                    raise UserError("settings must be an object")
-                patch["settings"].pop("simSpeed", None)
-                patch["settings"].pop("maxRamp", None)
-                self.data["settings"].update(patch["settings"])
+                log.warning("ignoring settings in config update: settings are read-only from the UI")
             self._write()
 
 

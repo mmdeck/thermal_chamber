@@ -219,5 +219,18 @@ class Migration(unittest.TestCase):
         self.assertEqual(cfg.data["presets"], [keep])
 
 
+class SettingsReadOnly(unittest.TestCase):
+    def test_update_ignores_settings(self):
+        cfg = server.Config.__new__(server.Config)
+        cfg.lock = server.threading.RLock()
+        cfg._write = lambda: None
+        cfg.data = {"presets": [], "channels": [], "settings": dict(SETTINGS)}
+        keep = preset([(60, 30, False)])
+        with self.assertLogs("chamber", "WARNING"):
+            cfg.update({"presets": [keep], "settings": {"maxSP": 999, "ambient": 50}})
+        self.assertEqual(cfg.data["settings"], SETTINGS)    # unchanged
+        self.assertEqual(cfg.data["presets"], [keep])        # the rest still saves
+
+
 if __name__ == "__main__":
     unittest.main()
